@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { changeMyTrack } from "@/actions/tracks";
 import { ProducerApplication } from "@/components/auth/producer-application";
+import { ActionButton } from "@/components/ui/action-button";
+import { Button } from "@/components/ui/button";
 import { DataTable, Status } from "@/components/ui/table";
 import { prisma } from "@/lib/db";
 import { canPublish, isAdmin } from "@/lib/permissions";
@@ -38,25 +42,66 @@ export default async function StudioPage() {
     );
   }
 
-  return <TrackTable tracks={await findTracks(viewer.id)} />;
+  return (
+    <div className="space-y-6">
+      <Button asChild>
+        <Link href="/studio/upload">Upload a track</Link>
+      </Button>
+      <TrackTable tracks={await findTracks(viewer.id)} manage />
+    </div>
+  );
 }
 
 function findTracks(producerId: string) {
   return prisma.track.findMany({ where: { producerId }, orderBy: { createdAt: "desc" } });
 }
 
-function TrackTable({ tracks, heading }: { tracks: Awaited<ReturnType<typeof findTracks>>; heading?: "h2" }) {
+function TrackTable({ tracks, heading, manage }: { tracks: Awaited<ReturnType<typeof findTracks>>; heading?: "h2"; manage?: boolean }) {
+  const columns = ["Title", "Status", "Plays", "Added", ...(manage ? ["Actions"] : [])];
   return (
-    <DataTable title="My tracks" heading={heading} columns={["Title", "Status", "Plays", "Added"]} empty="You have no tracks yet.">
+    <DataTable title="My tracks" heading={heading} columns={columns} empty="You have no tracks yet.">
       {tracks.map((track) => (
         <tr key={track.id}>
           <td className="text-white">{track.title}</td>
           <td><Status value={track.status} /></td>
           <td>{track.playCount.toLocaleString("en")}</td>
           <td>{track.createdAt.toLocaleDateString("en")}</td>
+          {manage && <td><TrackActions track={track} /></td>}
         </tr>
       ))}
     </DataTable>
+  );
+}
+
+/** What a producer can do with one of their own tracks, by its status. The server checks the same rules. */
+function TrackActions({ track }: { track: { id: string; title: string; status: string } }) {
+  if (track.status === "REMOVED") return <span className="text-dim">Removed by an admin</span>;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button asChild size="sm" variant="secondary">
+        <Link href={`/studio/tracks/${track.id}`} aria-label={`Edit ${track.title}`}>Edit</Link>
+      </Button>
+      {track.status === "DRAFT" && (
+        <ActionButton action={changeMyTrack} values={{ trackId: track.id, change: "publish" }}>
+          Publish
+        </ActionButton>
+      )}
+      {track.status === "PUBLISHED" && (
+        <ActionButton action={changeMyTrack} values={{ trackId: track.id, change: "unpublish" }}>
+          Move to draft
+        </ActionButton>
+      )}
+      {track.status === "DRAFT" && (
+        <ActionButton
+          action={changeMyTrack}
+          values={{ trackId: track.id, change: "delete" }}
+          danger
+          confirm="Delete this draft? This can't be undone."
+        >
+          Delete
+        </ActionButton>
+      )}
+    </div>
   );
 }
 

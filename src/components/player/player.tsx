@@ -92,7 +92,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           }}
         />
         <div className="flex min-w-0 items-center gap-3">
-          <Cover id={current?.id ?? ""} className="size-12 shrink-0 rounded" />
+          <Cover id={current?.id ?? ""} src={current?.coverUrl} className="size-12 shrink-0 rounded" />
           <div className="min-w-0">
             <p className="truncate font-bold text-brand">{current?.title ?? "Select a track"}</p>
             <p role="status" className="truncate text-sm text-dim">

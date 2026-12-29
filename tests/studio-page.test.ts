@@ -1,13 +1,18 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactElement } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import StudioPage from "@/app/studio/page";
+import { ActionButton } from "@/components/ui/action-button";
 
 const { requireViewer, findMany } = vi.hoisted(() => ({ requireViewer: vi.fn(), findMany: vi.fn() }));
 vi.mock("@/lib/session", () => ({ requireViewer }));
 vi.mock("@/lib/db", () => ({ prisma: { track: { findMany } } }));
 vi.mock("@/components/auth/producer-application", () => ({ ProducerApplication: () => "APPLY-FORM" }));
+vi.mock("@/actions/tracks", () => ({ changeMyTrack: vi.fn() }));
 
 const track = { id: "t1", title: "SOF-TEST Song", status: "PUBLISHED", playCount: 0, createdAt: new Date(0) };
+const draft = { ...track, id: "d1", title: "SOF-TEST Draft", status: "DRAFT" };
+const removed = { ...track, id: "r1", title: "SOF-TEST Removed", status: "REMOVED" };
 
 async function render(role: string, profileStatus: string | null = null) {
   const producerProfile = profileStatus && { status: profileStatus, artistName: "SOF-TEST Artist" };
@@ -57,5 +62,81 @@ describe("StudioPage", () => {
     expect(html).toContain("SOF-TEST Song");
     expect(html).not.toContain("separate account");
     expect(headings(html)).toBe(1);
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { producerId: "me" } }));
+  });
+});
+
+describe("StudioPage track actions", () => {
+  beforeEach(() => void findMany.mockReset().mockResolvedValue([]));
+
+  it("offers an approved producer an upload link, also with no tracks", async () => {
+    const html = await render("PRODUCER", "APPROVED");
+    expect(html).toContain('href="/studio/upload"');
+    expect(html).toContain("You have no tracks yet.");
+  });
+
+  it("gives a DRAFT row Edit, Publish and Delete", async () => {
+    findMany.mockResolvedValue([draft]);
+    const html = await render("PRODUCER", "APPROVED");
+    expect(html).toContain('href="/studio/tracks/d1"');
+    expect(html).toContain('aria-label="Edit SOF-TEST Draft"');
+    expect(html).toContain(">Publish</button>");
+    expect(html).toContain(">Delete</button>");
+    expect(html).not.toContain("Move to draft");
+  });
+
+  it("gives a PUBLISHED row Edit and Move to draft, and no publish or delete", async () => {
+    findMany.mockResolvedValue([track]);
+    const html = await render("PRODUCER", "APPROVED");
+    expect(html).toContain('href="/studio/tracks/t1"');
+    expect(html).toContain(">Move to draft</button>");
+    expect(html).not.toContain(">Publish</button>");
+    expect(html).not.toContain(">Delete</button>");
+  });
+
+  it("gives a REMOVED row no controls, only the note", async () => {
+    findMany.mockResolvedValue([removed]);
+    const html = await render("PRODUCER", "APPROVED");
+    expect(html).toContain("Removed by an admin");
+    expect(html).not.toContain("/studio/tracks/r1");
+    expect(html).not.toContain("<button");
+  });
+
+  it("shows an admin the read-only table: no upload link and no controls", async () => {
+    findMany.mockResolvedValue([track, draft]);
+    const html = await render("ADMIN", "APPROVED");
+    expect(html).toContain("SOF-TEST Song");
+    expect(html).not.toContain("/studio/upload");
+    expect(html).not.toContain("/studio/tracks/");
+    expect(html).not.toContain("<button");
+    expect(html).not.toContain("Actions");
+  });
+});
+
+describe("ActionButton confirm", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // ActionButton has no hooks, so its element tree can be read without rendering.
+  const tree = (confirm?: string) =>
+    ActionButton({ action: vi.fn(), values: { trackId: "d1", change: "delete" }, danger: true, confirm, children: "Delete" }) as ReactElement<{
+      onSubmit?: (event: { preventDefault: () => void }) => void;
+    }>;
+
+  it("has no submit handler without a confirm text", () => {
+    expect(tree().props.onSubmit).toBeUndefined();
+  });
+
+  it("stops the submit when the user answers no, and lets it through on yes", () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("window", { confirm });
+    const preventDefault = vi.fn();
+    tree("Delete this draft? This can't be undone.").props.onSubmit?.({ preventDefault });
+    expect(confirm).toHaveBeenCalledWith("Delete this draft? This can't be undone.");
+    expect(preventDefault).toHaveBeenCalledOnce();
+
+    confirm.mockReturnValue(true);
+    const allowed = vi.fn();
+    tree("Delete this draft? This can't be undone.").props.onSubmit?.({ preventDefault: allowed });
+    expect(allowed).not.toHaveBeenCalled();
   });
 });

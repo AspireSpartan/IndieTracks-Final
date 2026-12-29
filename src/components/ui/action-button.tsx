@@ -12,15 +12,19 @@ function Submit({ children, danger }: { children: React.ReactNode; danger?: bool
   );
 }
 
-/** A one-button form that calls a server action with fixed values. */
-export function ActionButton({ action, values, danger, children }: {
+/** A one-button form that calls a server action with fixed values. With `confirm`, the browser asks first and "Cancel" sends nothing. */
+export function ActionButton({ action, values, danger, confirm, children }: {
   action: (form: FormData) => Promise<void>;
   values: Record<string, string>;
   danger?: boolean;
+  confirm?: string;
   children: React.ReactNode;
 }) {
   return (
-    <form action={action}>
+    <form
+      action={action}
+      onSubmit={confirm ? (event) => { if (!window.confirm(confirm)) event.preventDefault(); } : undefined}
+    >
       {Object.entries(values).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}

@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
+import { coverUrl } from "./cover-url";
 import { prisma } from "./db";
 
 /** What the public may see: published tracks from active, approved producers. */
@@ -16,9 +17,17 @@ const cardFields = {
   bpm: true,
   musicalKey: true,
   isExclusive: true,
+  coverPath: true,
 } satisfies Prisma.TrackSelect;
 
-export type TrackCardData = Prisma.TrackGetPayload<{ select: typeof cardFields }>;
+type CardRow = Prisma.TrackGetPayload<{ select: typeof cardFields }>;
+
+/** What a track card gets. The browser sees a cover address, never the storage path. */
+export type TrackCardData = Omit<CardRow, "coverPath"> & { coverUrl: string | null };
+
+function toCard({ coverPath, ...track }: CardRow): TrackCardData {
+  return { ...track, coverUrl: coverUrl({ id: track.id, coverPath }) };
+}
 
 export async function getHomeTracks() {
   const [featured, releases, top] = await Promise.all([
@@ -26,5 +35,5 @@ export async function getHomeTracks() {
     prisma.track.findMany({ where: publicTracks, select: cardFields, orderBy: { createdAt: "desc" }, take: 24 }),
     prisma.track.findMany({ where: publicTracks, select: cardFields, orderBy: { playCount: "desc" }, take: 10 }),
   ]);
-  return { featured, releases, top };
+  return { featured: featured.map(toCard), releases: releases.map(toCard), top: top.map(toCard) };
 }

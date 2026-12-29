@@ -33,6 +33,8 @@ npm run db:deploy:cloud
 
 In **Storage**, create a bucket named `tracks` and keep it **private**. The app creates a link that lasts one hour each time a track is played.
 
+The bucket also holds track covers. In the bucket settings, set the file size limit to 50 MB and the allowed types to `audio/mpeg, audio/wav, audio/flac, image/jpeg, image/png, image/webp`. Your Supabase plan's own upload limit must allow 50 MB as well; check it on the plan page, because the app does not set it.
+
 ## 5. Deploy
 
 On Vercel or another Node.js host, import the repository, then enter the values from `.env.cloud` in the host's environment settings. Set `BETTER_AUTH_URL` to your real address. Leave `DIRECT_URL` out, because only migrations need it.

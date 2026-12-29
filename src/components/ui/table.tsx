@@ -10,7 +10,13 @@ export function DataTable({ title, columns, empty, heading: Heading = "h1", chil
   return (
     <section>
       <Heading className="mb-6 text-2xl font-bold text-white sm:text-3xl">{title}</Heading>
-      <div className="overflow-x-auto rounded-lg bg-surface shadow-md">
+      {/* Focusable only when it holds a table, so a keyboard user can scroll it sideways. */}
+      <div
+        tabIndex={children.length === 0 ? undefined : 0}
+        role={children.length === 0 ? undefined : "region"}
+        aria-label={children.length === 0 ? undefined : title}
+        className="overflow-x-auto rounded-lg bg-surface shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      >
         {children.length === 0 ? (
           <p className="p-6 text-dim">{empty}</p>
         ) : (

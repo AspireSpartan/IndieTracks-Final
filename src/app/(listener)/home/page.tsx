@@ -44,7 +44,7 @@ export default async function HomePage() {
                   key={track.id}
                   className={`relative overflow-hidden rounded-lg ${index === 0 ? "aspect-square sm:row-span-3 sm:aspect-auto sm:min-h-96" : "min-h-32"}`}
                 >
-                  <Cover id={track.id} className="absolute inset-0" />
+                  <Cover id={track.id} src={track.coverUrl} className="absolute inset-0" />
                   <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black/80 to-transparent p-4 pt-10">
                     <div className="min-w-0">
                       <p className="truncate font-bold">{track.title}</p>
@@ -92,7 +92,7 @@ function TrackCard({ track, queue }: { track: TrackCardData; queue: TrackCardDat
   return (
     <li className="overflow-hidden rounded-lg bg-surface shadow-lg transition-transform hover:-translate-y-1">
       <div className="relative aspect-square">
-        <Cover id={track.id} className="absolute inset-0" />
+        <Cover id={track.id} src={track.coverUrl} className="absolute inset-0" />
         {track.isExclusive && (
           <span className="absolute left-0 top-2 rounded-r bg-brand px-2 py-1 text-xs font-bold uppercase text-black">Exclusive</span>
         )}
