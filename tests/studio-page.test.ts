@@ -139,4 +139,11 @@ describe("ActionButton confirm", () => {
     tree("Delete this draft? This can't be undone.").props.onSubmit?.({ preventDefault: allowed });
     expect(allowed).not.toHaveBeenCalled();
   });
+
+  it("is disabled in the server HTML only when it has a confirm text", () => {
+    const html = (confirm?: string) => renderToStaticMarkup(tree(confirm));
+    // The attribute itself: the button's classes also contain "disabled:".
+    expect(html("Delete this draft?")).toMatch(/<button\b[^>]* disabled=""/);
+    expect(html()).not.toMatch(/<button\b[^>]* disabled=""/);
+  });
 });

@@ -1,12 +1,17 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { useFormStatus } from "react-dom";
 import { Button } from "./button";
 
-function Submit({ children, danger }: { children: React.ReactNode; danger?: boolean }) {
+const noSubscription = () => () => {};
+
+function Submit({ children, danger, needsScript }: { children: React.ReactNode; danger?: boolean; needsScript: boolean }) {
   const { pending } = useFormStatus();
+  // False in the server HTML and while React attaches the handlers, then true.
+  const interactive = useSyncExternalStore(noSubscription, () => true, () => false);
   return (
-    <Button type="submit" size="sm" variant={danger ? "destructive" : "secondary"} disabled={pending}>
+    <Button type="submit" size="sm" variant={danger ? "destructive" : "secondary"} disabled={pending || (needsScript && !interactive)}>
       {children}
     </Button>
   );
@@ -28,7 +33,7 @@ export function ActionButton({ action, values, danger, confirm, children }: {
       {Object.entries(values).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <Submit danger={danger}>{children}</Submit>
+      <Submit danger={danger} needsScript={Boolean(confirm)}>{children}</Submit>
     </form>
   );
 }

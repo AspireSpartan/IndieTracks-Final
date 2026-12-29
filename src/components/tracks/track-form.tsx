@@ -129,7 +129,8 @@ export function TrackForm({ track }: { track?: TrackRecord }) {
       if (result.error === ALREADY_SAVED) {
         router.push("/studio");
       } else if (result.error) {
-        // After a check failure the files are still stored; after any other refusal the server deleted them.
+        // After a check failure the files are still stored, so they are kept. Any other refusal forgets them: the server
+        // deleted them, except that a refused edit (track removed or not yours) can leave the new cover in storage (D-009).
         if (result.error !== CHECK_FAILED) sent.current = {};
         setError(result.error);
       } else {
