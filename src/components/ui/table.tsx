@@ -1,13 +1,15 @@
 /** A titled table that scrolls sideways on small screens and explains itself when empty. */
-export function DataTable({ title, columns, empty, children }: {
+export function DataTable({ title, columns, empty, heading: Heading = "h1", children }: {
   title: string;
+  /** "h2" when the page already has a heading above the table. */
+  heading?: "h1" | "h2";
   columns: string[];
   empty: string;
   children: React.ReactNode[];
 }) {
   return (
     <section>
-      <h1 className="mb-6 text-2xl font-bold text-white sm:text-3xl">{title}</h1>
+      <Heading className="mb-6 text-2xl font-bold text-white sm:text-3xl">{title}</Heading>
       <div className="overflow-x-auto rounded-lg bg-surface shadow-md">
         {children.length === 0 ? (
           <p className="p-6 text-dim">{empty}</p>

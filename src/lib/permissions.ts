@@ -11,7 +11,7 @@ export type Viewer = {
 export const isAdmin = (viewer: Viewer | null) => viewer?.status === "ACTIVE" && viewer.role === "ADMIN";
 
 export const canPublish = (viewer: Viewer | null) =>
-  viewer?.status === "ACTIVE" && viewer.role !== "LISTENER" && viewer.producerProfile?.status === "APPROVED";
+  viewer?.status === "ACTIVE" && viewer.role === "PRODUCER" && viewer.producerProfile?.status === "APPROVED";
 
 /** Publishing and administering need separate accounts, so admins can't apply. */
 export const canApplyAsProducer = (viewer: Viewer | null) => viewer?.status === "ACTIVE" && viewer.role !== "ADMIN";

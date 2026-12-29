@@ -27,6 +27,10 @@ describe("canPublish", () => {
     expect(canPublish(viewer({ role: "PRODUCER", producerProfile: approved, status: "SUSPENDED" }))).toBe(false);
     expect(canPublish(viewer())).toBe(false);
   });
+
+  it("refuses every admin, even one with an approved profile", () => {
+    expect(canPublish(viewer({ role: "ADMIN", producerProfile: { status: "APPROVED" } }))).toBe(false);
+  });
 });
 
 describe("canManage", () => {
