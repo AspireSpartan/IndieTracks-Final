@@ -9,7 +9,7 @@ export const publicTracks = {
   producer: { status: "ACTIVE", producerProfile: { status: "APPROVED" } },
 } satisfies Prisma.TrackWhereInput;
 
-const cardFields = {
+export const cardFields = {
   id: true,
   title: true,
   artist: true,
@@ -25,7 +25,7 @@ type CardRow = Prisma.TrackGetPayload<{ select: typeof cardFields }>;
 /** What a track card gets. The browser sees a cover address, never the storage path. */
 export type TrackCardData = Omit<CardRow, "coverPath"> & { coverUrl: string | null };
 
-function toCard({ coverPath, ...track }: CardRow): TrackCardData {
+export function toCard({ coverPath, ...track }: CardRow): TrackCardData {
   return { ...track, coverUrl: coverUrl({ id: track.id, coverPath }) };
 }
 

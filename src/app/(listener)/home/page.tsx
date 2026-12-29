@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { AddToPlaylistButton } from "@/components/library/add-to-playlist-button";
+import { FavoriteButton } from "@/components/library/favorite-button";
+import { LibraryNav } from "@/components/library/library-nav";
 import { Cover } from "@/components/tracks/cover";
 import { PlayButton } from "@/components/player/play-button";
 import { getHomeTracks, type TrackCardData } from "@/lib/tracks";
 
 export const metadata: Metadata = { title: "Home" };
-
-// Turn these into links as you build each page.
-const LIBRARY = ["Collection", "Playlist", "Create Playlist", "Favorite Tracks"];
 
 export default async function HomePage() {
   await connection(); // Always read current tracks, never a copy saved at build time.
@@ -15,21 +15,15 @@ export default async function HomePage() {
 
   return (
     <div className="relative">
-      <div aria-hidden className="pointer-events-none fixed left-1/2 top-1/2 h-72 w-[28rem] max-w-[80vw] -translate-x-1/2 -translate-y-1/2">
+      <div aria-hidden className="pointer-events-none fixed left-1/2 top-1/2 h-72 w-md max-w-[80vw] -translate-x-1/2 -translate-y-1/2">
         <div className="absolute -left-12 -top-24 size-60 animate-float rounded-full bg-linear-to-br from-orb-from to-orb-to opacity-80" />
         <div className="absolute -bottom-10 -right-24 size-48 animate-float rounded-full bg-linear-to-br from-orb-from to-orb-to opacity-80 [animation-delay:2s]" />
       </div>
 
-      <div className="relative mx-auto grid max-w-[1400px] gap-8 p-4 sm:p-8 lg:grid-cols-[200px_1fr_250px]">
-        <aside className="order-last h-fit rounded-lg bg-surface p-4 shadow-lg lg:order-none">
+      <div className="relative mx-auto grid max-w-350 gap-8 p-4 sm:p-8 lg:grid-cols-[200px_1fr_250px]">
+        <aside className="order-last h-fit rounded-lg bg-surface p-4 shadow-lg lg:order-0">
           <h2 className="mb-4 text-lg font-bold uppercase text-brand">Indie Tracks</h2>
-          <ul className="space-y-4 text-soft">
-            {LIBRARY.map((item) => (
-              <li key={item} title="Not built yet" className="opacity-75">
-                {item}
-              </li>
-            ))}
-          </ul>
+          <LibraryNav />
         </aside>
 
         <main className="min-w-0">
@@ -50,7 +44,11 @@ export default async function HomePage() {
                       <p className="truncate font-bold">{track.title}</p>
                       <p className="truncate text-sm text-soft">{track.artist}</p>
                     </div>
-                    <PlayButton track={track} queue={featured} />
+                    <div className="flex shrink-0 items-center gap-2">
+                      <FavoriteButton track={track} />
+                      <AddToPlaylistButton track={track} />
+                      <PlayButton track={track} queue={featured} />
+                    </div>
                   </div>
                 </div>
               ))}
@@ -68,7 +66,7 @@ export default async function HomePage() {
           )}
         </main>
 
-        <aside className="h-fit rounded-lg bg-surface p-4 shadow-lg">
+        <aside className="h-fit min-w-0 rounded-lg bg-surface p-4 shadow-lg">
           <h2 className="mb-4 text-2xl font-semibold">Indie Tracks Top 10</h2>
           <ol className="space-y-3">
             {top.map((track, index) => (
@@ -77,6 +75,10 @@ export default async function HomePage() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold text-brand">{track.title}</p>
                   <p className="truncate text-sm text-dim">{track.artist}</p>
+                  <div className="mt-1 flex items-center gap-1">
+                    <FavoriteButton track={track} />
+                    <AddToPlaylistButton track={track} />
+                  </div>
                 </div>
                 <PlayButton track={track} queue={top} small />
               </li>
@@ -103,6 +105,10 @@ function TrackCard({ track, queue }: { track: TrackCardData; queue: TrackCardDat
       <div className="p-3">
         <h3 className="truncate text-sm font-semibold">{track.title}</h3>
         <p className="truncate text-sm text-dim">{track.artist}</p>
+        <div className="mt-2 flex items-center gap-1">
+          <FavoriteButton track={track} />
+          <AddToPlaylistButton track={track} />
+        </div>
         {track.label && <p className="mt-1 truncate text-xs text-dim">{track.label}</p>}
       </div>
     </li>

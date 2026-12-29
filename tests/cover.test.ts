@@ -27,6 +27,8 @@ vi.mock("@/lib/db", () => ({ prisma: { track: { findMany } } }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ storage: { from: () => bucket } }) }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("@/components/player/play-button", () => ({ PlayButton: () => null }));
+vi.mock("@/components/library/favorite-button", () => ({ FavoriteButton: () => null }));
+vi.mock("@/components/library/add-to-playlist-button", () => ({ AddToPlaylistButton: () => null }));
 
 const COVER = "uploads/me/t1/cover-0b6f1c2e-5d1a-4c3b-9a7e-2f4d8c9b1a10.png";
 

@@ -2,14 +2,14 @@
 
 An open source music streaming platform for local artists and DJ producers. Listeners, producers and admins share one app.
 
-This repository is the **foundation**: accounts, roles, the database, streaming, the admin area and the security setup work today. [docs/ROADMAP.md](docs/ROADMAP.md) lists what to build next.
+This repository is the **foundation**: accounts, roles, the database, streaming, the admin area, the library (favorites and playlists) and the security setup work today. [docs/ROADMAP.md](docs/ROADMAP.md) lists what to build next.
 
 ## Accounts
 
 | Account | How you get it | What it can do |
 | --- | --- | --- |
-| Visitor | No account needed | Play published tracks |
-| Listener | Register | Everything a visitor can, plus apply to be a producer |
+| Visitor | No account needed | Play published tracks and public playlists |
+| Listener | Register | Everything a visitor can, plus save favorites, make playlists and apply to be a producer |
 | Producer | Register or apply as a producer, then an admin approves | Everything a listener can, plus the studio |
 | Admin | `npm run admin:promote` on the command line | Approve producers, suspend accounts, feature and remove tracks |
 

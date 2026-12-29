@@ -2,6 +2,7 @@
 
 import { Pause, Play, Repeat, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { FavoriteButton } from "@/components/library/favorite-button";
 import { Cover } from "@/components/tracks/cover";
 import type { TrackCardData } from "@/lib/tracks";
 import { cn } from "@/lib/utils";
@@ -99,8 +100,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
               {failed ? "This track could not be played." : current?.artist}
             </p>
           </div>
+          {current && <FavoriteButton track={current} />}
         </div>
-        <div className="order-last col-span-2 flex items-center gap-3 text-sm text-dim md:order-none md:col-span-1">
+        <div className="order-last col-span-2 flex items-center gap-3 text-sm text-dim md:order-0 md:col-span-1">
           <span className="tabular-nums">{formatTime(time)}</span>
           <input
             type="range"

@@ -11,7 +11,16 @@ function Submit({ children, danger, needsScript }: { children: React.ReactNode; 
   // False in the server HTML and while React attaches the handlers, then true.
   const interactive = useSyncExternalStore(noSubscription, () => true, () => false);
   return (
-    <Button type="submit" size="sm" variant={danger ? "destructive" : "secondary"} disabled={pending || (needsScript && !interactive)}>
+    // While pending the button is only marked disabled, so the keyboard focus stays on it.
+    <Button
+      type="submit"
+      size="sm"
+      variant={danger ? "destructive" : "secondary"}
+      disabled={needsScript && !interactive}
+      aria-disabled={pending || undefined}
+      className="aria-disabled:opacity-50"
+      onClick={pending ? (event) => event.preventDefault() : undefined}
+    >
       {children}
     </Button>
   );
