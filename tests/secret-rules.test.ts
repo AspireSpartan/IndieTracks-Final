@@ -26,7 +26,7 @@ describe("checkContent", () => {
     ["JWT", fake("eyJ", "hbGciOiJIUzI1", ".eyJ", "yb2xlIjoic2Vydm", ".c2lnbmF0dXJl")],
     ["cloud database URL", fake("postgresql://admin:", "hunter2hunter2", "@db.abc.supabase.co:5432/postgres")],
     ["quoted secret", fake("const apiSecret = ", '"kd83hs9f7a6b5c4d"')],
-    ["env line", fake("BETTER_AUTH_SECRET", "=kd83hs9f7a6b5c4dxx")],
+    ["env line", fake("BETTER_AUTH_SEC", "RET=", "kd83hs9f", "7a6b5c4dxx")],
   ])("finds a %s", (_name, text) => expect(checkContent(text)).not.toHaveLength(0));
 
   it("reads UTF-16 files, which Windows PowerShell writes by default", () => {

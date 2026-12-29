@@ -1,0 +1,2 @@
+# A made-up value in the secret scanner's own test, from the first commit. Not a real secret.
+dd5d8e30dafca4e5f4a24b035a05ecb8503c9bb6:tests/secret-rules.test.ts:generic-api-key:29
