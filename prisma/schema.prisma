@@ -1,0 +1,199 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  LISTENER
+  PRODUCER
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum ProducerStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum TrackStatus {
+  DRAFT
+  PUBLISHED
+  REMOVED
+}
+
+// ---- Accounts. User, Session, Account and Verification follow Better Auth's core schema. ----
+
+model User {
+  id            String        @id
+  name          String
+  email         String        @unique
+  emailVerified Boolean       @default(false)
+  image         String?
+  role          Role          @default(LISTENER)
+  status        AccountStatus @default(ACTIVE)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  sessions        Session[]
+  accounts        Account[]
+  producerProfile ProducerProfile?
+  tracks          Track[]
+  playlists       Playlist[]
+  favorites       Favorite[]
+  auditLogs       AuditLog[]
+}
+
+model Session {
+  id        String   @id
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+/// Created when someone applies to be a producer. Uploading unlocks at APPROVED.
+model ProducerProfile {
+  id         String         @id @default(cuid())
+  userId     String         @unique
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  artistName String
+  bio        String?
+  status     ProducerStatus @default(PENDING)
+  decidedAt  DateTime?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  @@index([status])
+}
+
+// ---- Music ----
+
+model Genre {
+  id     String  @id @default(cuid())
+  name   String  @unique
+  tracks Track[]
+}
+
+model Track {
+  id          String      @id @default(cuid())
+  title       String
+  artist      String
+  label       String?
+  bpm         Int?
+  musicalKey  String?
+  durationSec Int?
+  /// Paths inside the storage folder or bucket, never public URLs.
+  audioPath   String
+  coverPath   String?
+  isExclusive Boolean     @default(false)
+  isFeatured  Boolean     @default(false)
+  playCount   Int         @default(0)
+  status      TrackStatus @default(DRAFT)
+  producerId  String
+  producer    User        @relation(fields: [producerId], references: [id], onDelete: Cascade)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  genres        Genre[]
+  playlistItems PlaylistItem[]
+  favorites     Favorite[]
+
+  @@index([status, createdAt])
+  @@index([status, playCount])
+  @@index([producerId])
+}
+
+model Playlist {
+  id        String         @id @default(cuid())
+  name      String
+  isPublic  Boolean        @default(false)
+  ownerId   String
+  owner     User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  items     PlaylistItem[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@index([ownerId])
+}
+
+model PlaylistItem {
+  playlistId String
+  playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  trackId    String
+  track      Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  position   Int
+  addedAt    DateTime @default(now())
+
+  @@id([playlistId, trackId])
+  @@index([trackId])
+}
+
+model Favorite {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trackId   String
+  track     Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, trackId])
+  @@index([trackId])
+}
+
+/// One row for every change an admin makes.
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  targetType String
+  targetId   String
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId])
+}

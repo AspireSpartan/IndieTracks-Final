@@ -1,0 +1,58 @@
+# dependencies and builds
+node_modules/
+.next/
+out/
+build/
+coverage/
+next-env.d.ts
+*.tsbuildinfo
+src/generated/
+
+# environment files: only the examples are tracked
+.env
+.env.*
+!.env.example
+!.env.cloud.example
+
+# keys, certificates and credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.der
+*.jks
+*.keystore
+*.ppk
+*.gpg
+*.kdbx
+id_rsa*
+id_dsa*
+id_ecdsa*
+id_ed25519*
+*service-account*.json
+*serviceaccount*.json
+*firebase-adminsdk*.json
+credentials.json
+client_secret*.json
+.pgpass
+.netrc
+.npmrc
+
+# database dumps, logs and local uploads
+*.dump
+*.bak
+*.sqlite
+*.sqlite3
+*.log
+/storage/
+
+# tools and editors
+.vercel/
+.supabase/
+.vscode/
+.idea/
+.claude/
+.DS_Store
+Thumbs.db

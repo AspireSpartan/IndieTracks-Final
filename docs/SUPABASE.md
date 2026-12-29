@@ -1,0 +1,46 @@
+# Running on Supabase
+
+Supabase provides the cloud PostgreSQL database and the audio storage. Sign-in stays with Better Auth, so you don't need Supabase Auth.
+
+## 1. Create the project
+
+Create a project at [supabase.com](https://supabase.com) and save the database password in a password manager.
+
+In the project's Data API settings, you can turn the Data API off. This app doesn't use it.
+
+## 2. Fill in .env.cloud
+
+Copy `.env.cloud.example` to `.env.cloud`. Git ignores the copy.
+
+| Setting | Where to find it |
+| --- | --- |
+| `DATABASE_URL` | **Connect** button, transaction pooler (port 6543) |
+| `DIRECT_URL` | **Connect** button, session pooler (port 5432) |
+| `SUPABASE_URL` | Project API settings |
+| `SUPABASE_SECRET_KEY` | API keys, a secret key (starts with `sb_secret_`) |
+
+Keep the text after the `?` from the example file. If your password has special characters such as `@` or `#`, URL-encode them.
+
+`sslmode=require` encrypts the connection but does not verify the server's certificate. For full verification, download the certificate from the database settings and use `sslmode=verify-full&sslrootcert=<path>`. Git ignores certificate files.
+
+## 3. Create the tables
+
+```sh
+npm run db:deploy:cloud
+```
+
+## 4. Create the storage bucket
+
+In **Storage**, create a bucket named `tracks` and keep it **private**. The app creates a link that lasts one hour each time a track is played.
+
+## 5. Deploy
+
+On Vercel or another Node.js host, import the repository, then enter the values from `.env.cloud` in the host's environment settings. Set `BETTER_AUTH_URL` to your real address. Leave `DIRECT_URL` out, because only migrations need it.
+
+## 6. Make yourself an admin
+
+Register on the live site, then run:
+
+```sh
+npm run admin:promote:cloud -- you@example.com
+```

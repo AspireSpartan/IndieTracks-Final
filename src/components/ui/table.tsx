@@ -1,0 +1,46 @@
+/** A titled table that scrolls sideways on small screens and explains itself when empty. */
+export function DataTable({ title, columns, empty, children }: {
+  title: string;
+  columns: string[];
+  empty: string;
+  children: React.ReactNode[];
+}) {
+  return (
+    <section>
+      <h1 className="mb-6 text-2xl font-bold text-white sm:text-3xl">{title}</h1>
+      <div className="overflow-x-auto rounded-lg bg-surface shadow-md">
+        {children.length === 0 ? (
+          <p className="p-6 text-dim">{empty}</p>
+        ) : (
+          <table className="w-full text-left text-sm [&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_th]:py-3 [&_tr+tr]:border-t">
+            <thead className="border-b text-dim">
+              <tr>
+                {columns.map((column) => (
+                  <th key={column} scope="col" className="font-semibold">
+                    {column}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>{children}</tbody>
+          </table>
+        )}
+      </div>
+    </section>
+  );
+}
+
+const TONES: Record<string, string> = {
+  ACTIVE: "text-brand",
+  APPROVED: "text-brand",
+  PUBLISHED: "text-brand",
+  PENDING: "text-amber-300",
+  DRAFT: "text-amber-300",
+  SUSPENDED: "text-red-400",
+  REJECTED: "text-red-400",
+  REMOVED: "text-red-400",
+};
+
+export function Status({ value }: { value: string }) {
+  return <span className={`font-semibold ${TONES[value] ?? "text-soft"}`}>{value[0] + value.slice(1).toLowerCase()}</span>;
+}

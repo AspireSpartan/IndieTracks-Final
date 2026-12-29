@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+/* Colors from the original IndieTracks sites. Change them here to re-theme the whole app. */
+@theme {
+  --font-sans: Arial, Helvetica, sans-serif;
+
+  --color-brand: #34d399;
+  --color-brand-light: #6ee7b7;
+  --color-pink: #e935c1;
+  --color-pink-dark: #c925a1;
+  --color-surface: #1a1a1a;
+  --color-panel: #222222;
+  --color-soft: #d1d5db;
+  --color-dim: #9ca3af;
+
+  /* Names used by the shadcn components in src/components/ui. */
+  --color-background: #0c0a09;
+  --color-foreground: #ffffff;
+  --color-card: #1a1a1a;
+  --color-card-foreground: #ffffff;
+  --color-primary: #34d399;
+  --color-primary-foreground: #000000;
+  --color-secondary: #2e2e2e;
+  --color-secondary-foreground: #ffffff;
+  --color-muted-foreground: #a3a3a3;
+  --color-accent: #2e2e2e;
+  --color-accent-foreground: #ffffff;
+  --color-destructive: #dc2626;
+  --color-border: #333333;
+  --color-input: #6b6b6b;
+  --color-ring: #34d399;
+
+  --animate-float: float 6s cubic-bezier(0.54, 0.085, 0.5, 0.92) infinite alternate;
+
+  @keyframes float {
+    50% {
+      transform: translate(5px, 20px);
+    }
+  }
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  html {
+    color-scheme: dark;
+  }
+  body {
+    background: var(--color-background);
+    color: var(--color-foreground);
+    -webkit-font-smoothing: antialiased;
+  }
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

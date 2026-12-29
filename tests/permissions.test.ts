@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { canManage, canPublish, isAdmin, type Viewer } from "@/lib/permissions";
+
+const viewer = (changes: Partial<Viewer> = {}): Viewer => ({
+  id: "me",
+  role: "LISTENER",
+  status: "ACTIVE",
+  producerProfile: null,
+  ...changes,
+});
+
+describe("isAdmin", () => {
+  it("accepts only active admins", () => {
+    expect(isAdmin(viewer({ role: "ADMIN" }))).toBe(true);
+    expect(isAdmin(viewer({ role: "ADMIN", status: "SUSPENDED" }))).toBe(false);
+    expect(isAdmin(viewer({ role: "PRODUCER" }))).toBe(false);
+    expect(isAdmin(null)).toBe(false);
+  });
+});
+
+describe("canPublish", () => {
+  it("needs an approved profile on an active producer account", () => {
+    const approved = { status: "APPROVED" } as const;
+    expect(canPublish(viewer({ role: "PRODUCER", producerProfile: approved }))).toBe(true);
+    expect(canPublish(viewer({ role: "PRODUCER", producerProfile: { status: "PENDING" } }))).toBe(false);
+    expect(canPublish(viewer({ role: "LISTENER", producerProfile: approved }))).toBe(false);
+    expect(canPublish(viewer({ role: "PRODUCER", producerProfile: approved, status: "SUSPENDED" }))).toBe(false);
+    expect(canPublish(viewer())).toBe(false);
+  });
+});
+
+describe("canManage", () => {
+  it("lets admins manage others, but never an admin account", () => {
+    const admin = viewer({ role: "ADMIN" });
+    expect(canManage(admin, { id: "other", role: "LISTENER" })).toBe(true);
+    expect(canManage(admin, { id: "other", role: "ADMIN" })).toBe(false);
+    expect(canManage(viewer(), { id: "other", role: "LISTENER" })).toBe(false);
+  });
+});
