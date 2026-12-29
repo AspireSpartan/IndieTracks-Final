@@ -43,6 +43,9 @@ await prisma.producerProfile.upsert({
   update: profile,
 });
 
+// The listener stands for an account that never applied, so a run that applied is undone here.
+await prisma.producerProfile.deleteMany({ where: { userId: "sof-listener" } });
+
 const admin = await prisma.user.findUniqueOrThrow({ where: { id: "sof-admin" } });
 await prisma.$disconnect();
 if (admin.role !== "ADMIN") {

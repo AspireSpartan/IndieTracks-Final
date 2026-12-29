@@ -29,7 +29,7 @@ export async function Header() {
                     {label}
                   </Link>
                 ) : (
-                  <span title="Not built yet" className="opacity-50">
+                  <span title="Not built yet" className="opacity-75">
                     {label}
                   </span>
                 )}

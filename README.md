@@ -8,7 +8,8 @@ This repository is the **foundation**: accounts, roles, the database, streaming,
 
 | Account | How you get it | What it can do |
 | --- | --- | --- |
-| Listener | Register | Stream published tracks |
+| Visitor | No account needed | Play published tracks |
+| Listener | Register | Everything a visitor can, plus apply to be a producer |
 | Producer | Register or apply as a producer, then an admin approves | Everything a listener can, plus the studio |
 | Admin | `npm run admin:promote` on the command line | Approve producers, suspend accounts, feature and remove tracks |
 

@@ -6,7 +6,7 @@ export default function WelcomePage() {
     <main className="relative flex min-h-screen items-center overflow-hidden">
       <div
         aria-hidden
-        className="absolute -left-1/4 -top-1/4 size-[90vmax] rounded-full bg-[radial-gradient(closest-side,#7c3aed99,transparent)] opacity-70"
+        className="absolute -left-1/4 -top-1/4 size-[90vmax] rounded-full bg-[radial-gradient(closest-side,var(--color-glow),transparent)] opacity-70"
       />
       <div className="relative mx-auto grid w-full max-w-7xl items-center gap-12 px-6 py-16 lg:grid-cols-2">
         <div className="text-center lg:text-left">

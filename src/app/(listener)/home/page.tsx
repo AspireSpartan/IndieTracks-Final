@@ -7,7 +7,7 @@ import { getHomeTracks, type TrackCardData } from "@/lib/tracks";
 export const metadata: Metadata = { title: "Home" };
 
 // Turn these into links as you build each page.
-const LIBRARY = ["Collection", "Downloads", "Playlist", "Create Playlist", "Favorite Tracks"];
+const LIBRARY = ["Collection", "Playlist", "Create Playlist", "Favorite Tracks"];
 
 export default async function HomePage() {
   await connection(); // Always read current tracks, never a copy saved at build time.
@@ -16,8 +16,8 @@ export default async function HomePage() {
   return (
     <div className="relative">
       <div aria-hidden className="pointer-events-none fixed left-1/2 top-1/2 h-72 w-[28rem] max-w-[80vw] -translate-x-1/2 -translate-y-1/2">
-        <div className="absolute -left-12 -top-24 size-60 animate-float rounded-full bg-linear-to-br from-[#1d976c] to-[#2c3e50] opacity-80" />
-        <div className="absolute -bottom-10 -right-24 size-48 animate-float rounded-full bg-linear-to-br from-[#1d976c] to-[#2c3e50] opacity-80 [animation-delay:2s]" />
+        <div className="absolute -left-12 -top-24 size-60 animate-float rounded-full bg-linear-to-br from-orb-from to-orb-to opacity-80" />
+        <div className="absolute -bottom-10 -right-24 size-48 animate-float rounded-full bg-linear-to-br from-orb-from to-orb-to opacity-80 [animation-delay:2s]" />
       </div>
 
       <div className="relative mx-auto grid max-w-[1400px] gap-8 p-4 sm:p-8 lg:grid-cols-[200px_1fr_250px]">
@@ -25,7 +25,7 @@ export default async function HomePage() {
           <h2 className="mb-4 text-lg font-bold uppercase text-brand">Indie Tracks</h2>
           <ul className="space-y-4 text-soft">
             {LIBRARY.map((item) => (
-              <li key={item} title="Not built yet" className="opacity-50">
+              <li key={item} title="Not built yet" className="opacity-75">
                 {item}
               </li>
             ))}

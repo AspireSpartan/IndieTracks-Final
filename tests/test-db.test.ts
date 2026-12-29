@@ -1,5 +1,5 @@
 import { execFile, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -96,6 +96,21 @@ describe("setup-test-env", () => {
     expect(again.status).toBe(0);
     expect(written()).toBe(first);
     expect(again.stdout + again.stderr).not.toMatch(/PASSWORD@/);
+  });
+
+  it("says to run npm run setup when .env is missing, and creates nothing", () => {
+    const result = node(setup);
+    expect(result.status).toBe(1);
+    expect(result.stderr.trim()).toBe("Missing .env. Run: npm run setup");
+    expect(existsSync(join(folder, ".env.test.local"))).toBe(false);
+  });
+
+  it("does not report another read error as a missing file", () => {
+    mkdirSync(join(folder, ".env"));
+    const result = node(setup);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("EISDIR");
+    expect(result.stderr).not.toContain("Missing .env");
   });
 
   it("refuses a database on another computer", () => {

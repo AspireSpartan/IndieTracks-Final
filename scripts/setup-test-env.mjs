@@ -6,8 +6,18 @@ import { checkTestEnv } from "./test-db.mjs";
 
 const FILE = ".env.test.local";
 
+function readEnv() {
+  try {
+    return readFileSync(".env");
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    console.error("Missing .env. Run: npm run setup");
+    process.exit(1);
+  }
+}
+
 function testSettings() {
-  const url = URL.parse(parse(readFileSync(".env")).DATABASE_URL ?? "");
+  const url = URL.parse(parse(readEnv()).DATABASE_URL ?? "");
   if (url) {
     url.pathname = "/indietracks_test";
     for (const key of [...url.searchParams.keys()]) if (key !== "schema") url.searchParams.delete(key);

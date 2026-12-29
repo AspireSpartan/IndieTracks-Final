@@ -12,6 +12,10 @@
   --color-panel: #222222;
   --color-soft: #d1d5db;
   --color-dim: #9ca3af;
+  /* Decorative gradients: the floating shapes on /home and the glow on /. */
+  --color-orb-from: #1d976c;
+  --color-orb-to: #2c3e50;
+  --color-glow: #7c3aed99;
 
   /* Names used by the shadcn components in src/components/ui. */
   --color-background: #0c0a09;

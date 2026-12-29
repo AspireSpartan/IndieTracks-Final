@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ProducerApplication } from "@/components/auth/producer-application";
 import { DataTable, Status } from "@/components/ui/table";
 import { prisma } from "@/lib/db";
-import { canPublish } from "@/lib/permissions";
+import { canApplyAsProducer, canPublish } from "@/lib/permissions";
 import { requireViewer } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Studio" };
@@ -13,11 +13,17 @@ export default async function StudioPage() {
 
   if (!canPublish(viewer)) {
     // An admin account can hold an approved profile, so "approved" always reaches the table below.
-    return profile?.status === "PENDING" ? (
-      <Notice title="Application under review">
-        An admin is reviewing {profile.artistName}. You can keep listening, and the studio unlocks once you are approved.
-      </Notice>
-    ) : (
+    if (profile?.status === "PENDING") {
+      return (
+        <Notice title="Application under review">
+          An admin is reviewing {profile.artistName}. You can keep listening, and the studio unlocks once you are approved.
+        </Notice>
+      );
+    }
+    if (!canApplyAsProducer(viewer)) {
+      return <Notice title="Admin accounts can't apply">To publish your own tracks, use a separate account.</Notice>;
+    }
+    return (
       <Notice title={profile ? "Application not approved" : "Become a producer"}>
         {profile ? "You can update your artist name and apply again." : "Apply to share your own tracks. An admin reviews every application."}
         <ProducerApplication artistName={profile?.artistName} />

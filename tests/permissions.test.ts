@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canManage, canPublish, isAdmin, type Viewer } from "@/lib/permissions";
+import { canApplyAsProducer, canManage, canPublish, isAdmin, type Viewer } from "@/lib/permissions";
 
 const viewer = (changes: Partial<Viewer> = {}): Viewer => ({
   id: "me",
@@ -35,5 +35,15 @@ describe("canManage", () => {
     expect(canManage(admin, { id: "other", role: "LISTENER" })).toBe(true);
     expect(canManage(admin, { id: "other", role: "ADMIN" })).toBe(false);
     expect(canManage(viewer(), { id: "other", role: "LISTENER" })).toBe(false);
+  });
+});
+
+describe("canApplyAsProducer", () => {
+  it("lets active accounts apply, but not admins", () => {
+    expect(canApplyAsProducer(viewer())).toBe(true);
+    expect(canApplyAsProducer(viewer({ role: "PRODUCER" }))).toBe(true);
+    expect(canApplyAsProducer(viewer({ role: "ADMIN" }))).toBe(false);
+    expect(canApplyAsProducer(viewer({ status: "SUSPENDED" }))).toBe(false);
+    expect(canApplyAsProducer(null)).toBe(false);
   });
 });
