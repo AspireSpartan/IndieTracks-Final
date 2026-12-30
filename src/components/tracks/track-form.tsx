@@ -6,6 +6,7 @@ import { createTrack, startUpload, updateTrack } from "@/actions/tracks";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/auth/field";
 import { extensionOf, type FileKind, RULES } from "@/lib/upload-rules";
+import { GenrePicker } from "./genre-picker";
 import { FILE_MESSAGE, fileProblem, uploadFile } from "./upload-file";
 
 export type TrackRecord = {
@@ -15,6 +16,7 @@ export type TrackRecord = {
   bpm: string;
   musicalKey: string;
   isExclusive: boolean;
+  genreIds: string[];
 };
 
 // The server returns this when it could not read the stored file. The files are kept, so the next try reuses them.
@@ -36,7 +38,7 @@ function pickedFile(form: FormData, name: string) {
 }
 
 /** A message for a field the browser can check before any upload, or undefined. */
-function checkDetails(details: { title: string; label: string; bpm: string; musicalKey: string }) {
+export function checkDetails(details: { title: string; label: string; bpm: string; musicalKey: string; genreIds: string[] }) {
   if (!details.title.trim()) return "Enter a title.";
   if (details.title.trim().length > 120) return "Keep the title to 120 characters or fewer.";
   if (details.label.trim().length > 60) return "Keep the label to 60 characters or fewer.";
@@ -45,10 +47,11 @@ function checkDetails(details: { title: string; label: string; bpm: string; musi
   if (bpm && (!/^\d+$/.test(bpm) || Number(bpm) < 20 || Number(bpm) > 300)) {
     return "Enter the BPM as a whole number from 20 to 300, or leave it empty.";
   }
+  if (details.genreIds.length > 3) return "Choose up to 3 genres.";
   return undefined;
 }
 
-export function TrackForm({ track }: { track?: TrackRecord }) {
+export function TrackForm({ genres, track }: { genres: { id: string; name: string }[]; track?: TrackRecord }) {
   const router = useRouter();
   // Files already sent to storage. A retry reuses them, so a second try does not upload the same file again.
   const sent = useRef<{ audio?: SentAudio; cover?: SentCover }>({});
@@ -81,6 +84,7 @@ export function TrackForm({ track }: { track?: TrackRecord }) {
       bpm: String(form.get("bpm") ?? ""),
       musicalKey: String(form.get("musicalKey") ?? ""),
       isExclusive: form.get("isExclusive") === "on",
+      genreIds: form.getAll("genreIds").map(String),
     };
     const audioFile = track ? null : pickedFile(form, "audio");
     const coverFile = pickedFile(form, "cover");
@@ -161,6 +165,7 @@ export function TrackForm({ track }: { track?: TrackRecord }) {
         hint="A whole number from 20 to 300. Leave it empty if you don't know it."
       />
       <Field label="Key" name="musicalKey" defaultValue={track?.musicalKey} maxLength={20} />
+      <GenrePicker genres={genres} selected={track?.genreIds} />
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" name="isExclusive" defaultChecked={track?.isExclusive} className="mt-1 size-4 accent-pink" />
         <span>

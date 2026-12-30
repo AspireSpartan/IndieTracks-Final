@@ -53,7 +53,11 @@ export default async function StudioPage() {
 }
 
 function findTracks(producerId: string) {
-  return prisma.track.findMany({ where: { producerId }, orderBy: { createdAt: "desc" } });
+  return prisma.track.findMany({
+    where: { producerId },
+    orderBy: { createdAt: "desc" },
+    include: { _count: { select: { genres: true } } },
+  });
 }
 
 function TrackTable({ tracks, heading, manage }: { tracks: Awaited<ReturnType<typeof findTracks>>; heading?: "h2"; manage?: boolean }) {
@@ -74,18 +78,20 @@ function TrackTable({ tracks, heading, manage }: { tracks: Awaited<ReturnType<ty
 }
 
 /** What a producer can do with one of their own tracks, by its status. The server checks the same rules. */
-function TrackActions({ track }: { track: { id: string; title: string; status: string } }) {
+function TrackActions({ track }: { track: { id: string; title: string; status: string; _count: { genres: number } } }) {
   if (track.status === "REMOVED") return <span className="text-dim">Removed by an admin</span>;
+  const hasGenre = track._count.genres > 0;
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button asChild size="sm" variant="secondary">
         <Link href={`/studio/tracks/${track.id}`} aria-label={`Edit ${track.title}`}>Edit</Link>
       </Button>
-      {track.status === "DRAFT" && (
+      {track.status === "DRAFT" && hasGenre && (
         <ActionButton action={changeMyTrack} values={{ trackId: track.id, change: "publish" }}>
           Publish
         </ActionButton>
       )}
+      {track.status === "DRAFT" && !hasGenre && <span className="text-dim">Add a genre to publish</span>}
       {track.status === "PUBLISHED" && (
         <ActionButton action={changeMyTrack} values={{ trackId: track.id, change: "unpublish" }}>
           Move to draft

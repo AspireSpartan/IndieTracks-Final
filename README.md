@@ -2,7 +2,7 @@
 
 An open source music streaming platform for local artists and DJ producers. Listeners, producers and admins share one app.
 
-This repository is the **foundation**: accounts, roles, the database, streaming, the admin area, the library (favorites and playlists) and the security setup work today. [docs/ROADMAP.md](docs/ROADMAP.md) lists what to build next.
+This repository is the **foundation**: accounts, roles, the database, streaming, the admin area, the library (favorites and playlists), genres, search and the security setup work today. [docs/ROADMAP.md](docs/ROADMAP.md) lists what to build next.
 
 ## Accounts
 

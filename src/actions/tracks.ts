@@ -12,7 +12,14 @@ import { contentMatches, type FileKind, parseUploadPath, RULES, uploadPath } fro
 // Each action checks the producer again and only touches that producer's own tracks and files.
 // Admins moderate tracks in admin.ts. Nothing here writes to the audit log.
 
-export type TrackDetails = { title: string; label: string; bpm: string; musicalKey: string; isExclusive: boolean };
+export type TrackDetails = {
+  title: string;
+  label: string;
+  bpm: string;
+  musicalKey: string;
+  isExclusive: boolean;
+  genreIds: string[];
+};
 
 const id = z.string().regex(/^[\w-]{1,64}$/);
 
@@ -42,6 +49,10 @@ const trackDetails = z.object({
     .pipe(z.number().min(20).max(300).nullable()),
   musicalKey: optionalText(20),
   isExclusive: z.boolean(),
+  genreIds: z
+    .array(id)
+    .max(3)
+    .refine((ids) => new Set(ids).size === ids.length),
 });
 
 const DETAIL_ERRORS: Record<string, string> = {
@@ -50,6 +61,7 @@ const DETAIL_ERRORS: Record<string, string> = {
   bpm: "Enter the BPM as a whole number from 20 to 300, or leave it empty.",
   musicalKey: "Keep the key to 20 characters or fewer.",
   isExclusive: "Choose whether the track is exclusive.",
+  genreIds: "Choose up to 3 genres from the list.",
 };
 const detailError = (error: z.ZodError) => DETAIL_ERRORS[String(error.issues[0].path[0])];
 
@@ -61,6 +73,14 @@ const UPLOAD_AGAIN = "Upload the file again.";
 const CHECK_FAILED = "The upload could not be checked. Try again.";
 const ALREADY_SAVED = "This track is already saved.";
 const CANT_EDIT = "This track can't be edited.";
+const NEEDS_GENRE = "A published track needs at least one genre.";
+
+/** Thrown inside a transaction to undo it: the change would leave a published track with no genre. */
+class NeedsGenre extends Error {}
+
+/** True if every id names a genre that exists. The ids are already known not to repeat. */
+const genresExist = async (ids: string[]) =>
+  (await prisma.genre.count({ where: { id: { in: ids } } })) === ids.length;
 
 /** The parts of a path, if it is this producer's upload of this kind. */
 function ownUpload(path: string, kind: FileKind, ownerId: string) {
@@ -150,6 +170,8 @@ export async function createTrack(
 
   const details = trackDetails.safeParse(input);
   if (!details.success) return refuseNew(detailError(details.error));
+  const { genreIds, ...fields } = details.data;
+  if (!(await genresExist(genreIds))) return refuseNew(DETAIL_ERRORS.genreIds);
   for (const file of files) {
     const checked = await checkFile(file);
     if (checked === "unread") return { error: CHECK_FAILED };
@@ -159,7 +181,8 @@ export async function createTrack(
   try {
     await prisma.track.create({
       data: {
-        ...details.data,
+        ...fields,
+        genres: { connect: genreIds.map((id) => ({ id })) },
         id: audio.trackId,
         status: "DRAFT",
         producerId: viewer.id,
@@ -202,16 +225,37 @@ export async function updateTrack(
   const files = cover ? [cover] : [];
   const details = trackDetails.safeParse(input);
   if (!details.success) return refuse(detailError(details.error), files);
+  const { genreIds, ...fields } = details.data;
+  if (!(await genresExist(genreIds))) return refuse(DETAIL_ERRORS.genreIds, files);
   const checked = cover && (await checkFile(cover));
   if (checked === "unread") return { error: CHECK_FAILED };
   if (checked === "bad") return refuse(FILE_ERRORS.cover, files);
 
-  // The same filter again: the track can be removed while the file is checked.
-  const { count } = await prisma.track.updateMany({
-    where,
-    data: { ...details.data, ...(cover && { coverPath: cover.path }) },
-  });
-  if (!count) return refuse(CANT_EDIT, files);
+  let saved: boolean;
+  try {
+    saved = await prisma.$transaction(async (tx) => {
+      // This write comes first: it holds the row, so a publish can't slip in before the check below.
+      // It has the same filter again, since the track can be removed while the file is checked.
+      const { count } = await tx.track.updateMany({
+        where,
+        data: { ...fields, ...(cover && { coverPath: cover.path }) },
+      });
+      if (!count) return false;
+      // A track published before genres were required has none, and can still be edited.
+      const published = { id: trackId, status: "PUBLISHED", genres: { some: {} } } as const;
+      if (!genreIds.length && (await tx.track.count({ where: published }))) throw new NeedsGenre();
+      await tx.track.update({
+        where: { id: trackId },
+        data: { genres: { set: genreIds.map((id) => ({ id })) } },
+      });
+      return true;
+    });
+  } catch (error) {
+    if (!(error instanceof NeedsGenre)) throw error;
+    return refuse(NEEDS_GENRE, files);
+  }
+  if (!saved) return refuse(CANT_EDIT, files);
+  // Only now that the change is committed, so a rolled back edit keeps its cover.
   if (cover && track.coverPath) await deleteFile(track.coverPath);
   refreshPages();
   return {};
@@ -228,7 +272,19 @@ export async function changeMyTrack(form: FormData): Promise<void> {
   // Each change names the one status it starts from, so a removed track is never touched.
   // A change that no longer applies matches no row, and the refresh shows where the track is now.
   if (change === "publish") {
-    await prisma.track.updateMany({ where: { ...own, status: "DRAFT" }, data: { status: "PUBLISHED" } });
+    try {
+      await prisma.$transaction(async (tx) => {
+        const { count } = await tx.track.updateMany({
+          where: { ...own, status: "DRAFT" },
+          data: { status: "PUBLISHED" },
+        });
+        // Counted after the update, which holds the row, so an edit can't take the last genre in between.
+        if (count && !(await tx.track.count({ where: { ...own, genres: { some: {} } } }))) throw new NeedsGenre();
+      });
+    } catch (error) {
+      // The draft stays a draft. Like any change that no longer applies, the refresh shows it.
+      if (!(error instanceof NeedsGenre)) throw error;
+    }
   } else if (change === "unpublish") {
     await prisma.track.updateMany({
       where: { ...own, status: "PUBLISHED" },

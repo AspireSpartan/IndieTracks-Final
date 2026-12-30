@@ -4,22 +4,28 @@ import EditTrackPage from "@/app/studio/tracks/[id]/page";
 import UploadPage from "@/app/studio/upload/page";
 import { fileProblem, uploadFile } from "@/components/tracks/upload-file";
 
-const { requireProducer, findFirst, formTrack } = vi.hoisted(() => ({
+const { requireProducer, findFirst, genreFindMany, formTrack } = vi.hoisted(() => ({
   requireProducer: vi.fn(),
   findFirst: vi.fn(),
-  formTrack: { track: undefined as unknown },
+  genreFindMany: vi.fn(),
+  formTrack: { track: undefined as unknown, genres: undefined as unknown },
 }));
+const genres = [
+  { id: "g-techno", name: "Techno" },
+  { id: "g-other", name: "Other" },
+];
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/session", () => ({ requireProducer }));
-vi.mock("@/lib/db", () => ({ prisma: { track: { findFirst } } }));
+vi.mock("@/lib/db", () => ({ prisma: { track: { findFirst }, genre: { findMany: genreFindMany } } }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("NEXT_NOT_FOUND");
   },
 }));
 vi.mock("@/components/tracks/track-form", () => ({
-  TrackForm: ({ track }: { track?: unknown }) => {
+  TrackForm: ({ track, genres }: { track?: unknown; genres?: unknown }) => {
     formTrack.track = track;
+    formTrack.genres = genres;
     return "FORM";
   },
 }));
@@ -28,7 +34,10 @@ const viewer = { id: "me", role: "PRODUCER", status: "ACTIVE", producerProfile: 
 const params = (id: string) => Promise.resolve({ id });
 
 describe("UploadPage", () => {
-  beforeEach(() => requireProducer.mockResolvedValue(viewer));
+  beforeEach(() => {
+    requireProducer.mockResolvedValue(viewer);
+    genreFindMany.mockReset().mockResolvedValue(genres);
+  });
 
   it("checks the producer and shows the heading, the draft note and a way back", async () => {
     const html = renderToStaticMarkup(await UploadPage());
@@ -40,6 +49,7 @@ describe("UploadPage", () => {
     expect(html).toContain("Back to my tracks");
     expect(html).toContain("FORM");
     expect(formTrack.track).toBeUndefined();
+    expect(formTrack.genres).toEqual(genres);
   });
 });
 
@@ -47,18 +57,21 @@ describe("EditTrackPage", () => {
   beforeEach(() => {
     requireProducer.mockResolvedValue(viewer);
     findFirst.mockReset();
+    genreFindMany.mockReset().mockResolvedValue(genres);
   });
 
-  it("looks up only the producer's own track that is not removed", async () => {
+  it("looks up only the producer's own track that is not removed, with its genre ids", async () => {
     findFirst.mockResolvedValue(null);
     await expect(EditTrackPage({ params: params("t1") })).rejects.toThrow("NEXT_NOT_FOUND");
     expect(requireProducer).toHaveBeenCalledOnce();
     expect(findFirst).toHaveBeenCalledWith({
       where: { id: "t1", producerId: "me", status: { not: "REMOVED" } },
+      include: { genres: { select: { id: true } } },
     });
+    expect(genreFindMany).not.toHaveBeenCalled();
   });
 
-  it("gives the form text values, with empty strings for missing fields", async () => {
+  it("gives the form text values, the saved genre ids and the genre list", async () => {
     findFirst.mockResolvedValue({
       id: "t1",
       title: "SOF-TEST Song",
@@ -66,12 +79,22 @@ describe("EditTrackPage", () => {
       bpm: 120,
       musicalKey: null,
       isExclusive: true,
+      genres: [{ id: "g-techno" }],
     });
     const html = renderToStaticMarkup(await EditTrackPage({ params: params("t1") }));
     expect(html.match(/<h1\b/g)).toHaveLength(1);
     expect(html).toContain("Edit track");
     expect(html).toContain("Back to my tracks");
-    expect(formTrack.track).toEqual({ id: "t1", title: "SOF-TEST Song", label: "", bpm: "120", musicalKey: "", isExclusive: true });
+    expect(formTrack.track).toEqual({
+      id: "t1",
+      title: "SOF-TEST Song",
+      label: "",
+      bpm: "120",
+      musicalKey: "",
+      isExclusive: true,
+      genreIds: ["g-techno"],
+    });
+    expect(formTrack.genres).toEqual(genres);
   });
 });
 

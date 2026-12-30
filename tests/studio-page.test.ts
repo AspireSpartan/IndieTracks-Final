@@ -10,9 +10,10 @@ vi.mock("@/lib/db", () => ({ prisma: { track: { findMany } } }));
 vi.mock("@/components/auth/producer-application", () => ({ ProducerApplication: () => "APPLY-FORM" }));
 vi.mock("@/actions/tracks", () => ({ changeMyTrack: vi.fn() }));
 
-const track = { id: "t1", title: "SOF-TEST Song", status: "PUBLISHED", playCount: 0, createdAt: new Date(0) };
+const track = { id: "t1", title: "SOF-TEST Song", status: "PUBLISHED", playCount: 0, createdAt: new Date(0), _count: { genres: 1 } };
 const draft = { ...track, id: "d1", title: "SOF-TEST Draft", status: "DRAFT" };
 const removed = { ...track, id: "r1", title: "SOF-TEST Removed", status: "REMOVED" };
+const draftNoGenre = { ...draft, id: "d2", title: "SOF-TEST No Genre", _count: { genres: 0 } };
 
 async function render(role: string, profileStatus: string | null = null) {
   const producerProfile = profileStatus && { status: profileStatus, artistName: "SOF-TEST Artist" };
@@ -83,6 +84,15 @@ describe("StudioPage track actions", () => {
     expect(html).toContain(">Publish</button>");
     expect(html).toContain(">Delete</button>");
     expect(html).not.toContain("Move to draft");
+  });
+
+  it("gives a DRAFT with no genre Edit and Delete, a note in place of Publish", async () => {
+    findMany.mockResolvedValue([draftNoGenre]);
+    const html = await render("PRODUCER", "APPROVED");
+    expect(html).toContain('href="/studio/tracks/d2"');
+    expect(html).toContain("Add a genre to publish");
+    expect(html).not.toContain(">Publish</button>");
+    expect(html).toContain(">Delete</button>");
   });
 
   it("gives a PUBLISHED row Edit and Move to draft, and no publish or delete", async () => {

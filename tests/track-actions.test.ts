@@ -10,11 +10,16 @@ import { parseUploadPath, RULES } from "@/lib/upload-rules";
 type Row = Record<string, unknown>;
 
 // A small track table that honours every filter, so a filter missing from an action shows in the rows.
-const { env, db, track, requireProducer, revalidatePath, bucket } = vi.hoisted(() => {
+// Each row keeps its genre ids in `genres`.
+const { env, db, track, genre, transaction, requireProducer, revalidatePath, bucket } = vi.hoisted(() => {
   const db = { rows: [] as Record<string, unknown>[] };
+  const genreIds = ["genre-house", "genre-techno", "genre-trance", "genre-pop"];
+  const genresOf = (row: Record<string, unknown>) => (row.genres ?? []) as string[];
+  type Links = { id: string }[];
   const matches = (row: Record<string, unknown>, where: Record<string, unknown>) =>
     Object.entries(where).every(([key, want]) => {
       if (typeof want !== "object" || want === null) return row[key] === want;
+      if (key === "genres" && JSON.stringify(want) === '{"some":{}}') return genresOf(row).length > 0;
       if (Object.keys(want).join() !== "not") throw new Error(`The fake table can't filter ${key} like that`);
       return row[key] !== (want as { not: unknown }).not;
     });
@@ -23,37 +28,63 @@ const { env, db, track, requireProducer, revalidatePath, bucket } = vi.hoisted((
     const row = db.rows.find((each) => matches(each, where));
     return row ? { ...row } : null;
   };
+  const track = {
+    findUnique: vi.fn(find),
+    findFirst: vi.fn(find),
+    count: vi.fn(async ({ where }: Where) => db.rows.filter((row) => matches(row, where)).length),
+    create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+      // Like Prisma, an undefined value means the column keeps its default.
+      const set = Object.entries(data).filter(([, value]) => value !== undefined);
+      const connect = (data.genres as { connect: Links } | undefined)?.connect ?? [];
+      db.rows.push({ isFeatured: false, coverPath: null, ...Object.fromEntries(set), genres: connect.map((g) => g.id) });
+      return data;
+    }),
+    update: vi.fn(async ({ where, data }: Where & { data: { genres: { set: Links } } }) => {
+      const row = db.rows.find((each) => matches(each, where));
+      if (!row) throw new Error("The fake table has no such row to update");
+      row.genres = data.genres.set.map((g) => g.id);
+      return { ...row };
+    }),
+    updateMany: vi.fn(async ({ where, data }: Where & { data: Record<string, unknown> }) => {
+      const found = db.rows.filter((row) => matches(row, where));
+      found.forEach((row) => Object.assign(row, data));
+      return { count: found.length };
+    }),
+    deleteMany: vi.fn(async ({ where }: Where) => {
+      const before = db.rows.length;
+      db.rows = db.rows.filter((row) => !matches(row, where));
+      return { count: before - db.rows.length };
+    }),
+  };
+  const genre = {
+    count: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) =>
+      genreIds.filter((each) => where.id.in.includes(each)).length,
+    ),
+  };
+  // Like a real transaction, a callback that throws leaves no change behind.
+  const transaction = vi.fn(async (run: (tx: unknown) => Promise<unknown>) => {
+    const before = structuredClone(db.rows);
+    try {
+      return await run({ track, genre });
+    } catch (error) {
+      db.rows = before;
+      throw error;
+    }
+  });
   return {
     db,
+    track,
+    genre,
+    transaction,
     env: { STORAGE_DRIVER: "local", STORAGE_LOCAL_DIR: "", SUPABASE_URL: "http://supabase.invalid", SUPABASE_SECRET_KEY: "SOF-TEST" },
     bucket: { createSignedUploadUrl: vi.fn(), createSignedUrl: vi.fn(), remove: vi.fn() },
     requireProducer: vi.fn(),
     revalidatePath: vi.fn(),
-    track: {
-      findUnique: vi.fn(find),
-      findFirst: vi.fn(find),
-      create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
-        // Like Prisma, an undefined value means the column keeps its default.
-        const set = Object.entries(data).filter(([, value]) => value !== undefined);
-        db.rows.push({ isFeatured: false, coverPath: null, ...Object.fromEntries(set) });
-        return data;
-      }),
-      updateMany: vi.fn(async ({ where, data }: Where & { data: Record<string, unknown> }) => {
-        const found = db.rows.filter((row) => matches(row, where));
-        found.forEach((row) => Object.assign(row, data));
-        return { count: found.length };
-      }),
-      deleteMany: vi.fn(async ({ where }: Where) => {
-        const before = db.rows.length;
-        db.rows = db.rows.filter((row) => !matches(row, where));
-        return { count: before - db.rows.length };
-      }),
-    },
   };
 });
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", () => ({ env }));
-vi.mock("@/lib/db", () => ({ prisma: { track } }));
+vi.mock("@/lib/db", () => ({ prisma: { track, genre, $transaction: transaction } }));
 vi.mock("@/lib/session", () => ({ requireProducer }));
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("@supabase/supabase-js", () => ({
@@ -114,6 +145,7 @@ async function saved(overrides: Row & { id?: string; producerId?: string } = {})
     isExclusive: false,
     isFeatured: false,
     status: "DRAFT",
+    genres: ["genre-techno"],
     audioPath: await store("audio", { owner: producerId, trackId: id }),
     coverPath: await store("cover", { owner: producerId, trackId: id }),
     ...overrides,
@@ -128,6 +160,7 @@ const details: TrackDetails = {
   bpm: " 128 ",
   musicalKey: " A minor ",
   isExclusive: true,
+  genreIds: ["genre-techno"],
 };
 
 const form = (values: Record<string, string>) => {
@@ -135,6 +168,15 @@ const form = (values: Record<string, string>) => {
   Object.entries(values).forEach(([key, value]) => data.set(key, value));
   return data;
 };
+
+const BAD_GENRES = { error: "Choose up to 3 genres from the list." };
+const WRONG_GENRES: [string, string[] | undefined][] = [
+  ["four genres", ["genre-house", "genre-techno", "genre-trance", "genre-pop"]],
+  ["the same genre twice", ["genre-house", "genre-house"]],
+  ["a genre that does not exist", ["genre-house", "genre-polka"]],
+  ["a genre id of the wrong shape", ["../house"]],
+  ["no list of genres", undefined],
+];
 
 const refreshed = () => {
   expect(revalidatePath).toHaveBeenCalledWith("/studio", "layout");
@@ -153,7 +195,7 @@ describe("every track action", () => {
     await expect(call()).rejects.toThrow("redirected");
     expect(db.rows).toEqual([before]);
     expect(await exists(before.audioPath)).toBe(true);
-    Object.values(track).forEach((method) => expect(method).not.toHaveBeenCalled());
+    Object.values({ ...track, ...genre, transaction }).forEach((method) => expect(method).not.toHaveBeenCalled());
   });
 });
 
@@ -222,6 +264,7 @@ describe("createTrack", () => {
         musicalKey: "A minor",
         isExclusive: true,
         isFeatured: false,
+        genres: ["genre-techno"],
         audioPath,
         coverPath,
       },
@@ -360,6 +403,23 @@ describe("createTrack", () => {
     await expect(create({ audioPath: await store("audio") })).rejects.toThrow("database down");
   });
 
+  it.each([
+    ["no genre", []],
+    ["one genre", ["genre-house"]],
+    ["three genres", ["genre-house", "genre-techno", "genre-trance"]],
+  ])("saves a draft with %s", async (_name, genreIds) => {
+    expect(await create({ genreIds, audioPath: await store("audio") })).toEqual({});
+    expect(db.rows[0]).toMatchObject({ status: "DRAFT", genres: genreIds });
+  });
+
+  it.each(WRONG_GENRES)("refuses %s and deletes the files", async (_name, genreIds) => {
+    const audioPath = await store("audio");
+    const coverPath = await store("cover");
+    expect(await create({ genreIds, audioPath, coverPath })).toEqual(BAD_GENRES);
+    expect(db.rows).toEqual([]);
+    expect([await exists(audioPath), await exists(coverPath)]).toEqual([false, false]);
+  });
+
   // Windows and macOS disks ignore case, so a path that differs only in case names the same file.
   const recased: [string, (path: string) => string][] = [
     ["the track id", (path) => path.replace("/track-1/", "/TRACK-1/")],
@@ -460,6 +520,63 @@ describe("updateTrack", () => {
       { ...before, title: "SOF-TEST Night", label: "SOF-TEST Label", bpm: null, musicalKey: "A minor", isExclusive: true },
     ]);
     refreshed();
+  });
+
+  it.each(["DRAFT", "PUBLISHED"])("replaces the genres of a %s track", async (status) => {
+    await saved({ status });
+    expect(await update({ genreIds: ["genre-house", "genre-pop"] })).toEqual({});
+    expect(db.rows[0]).toMatchObject({ genres: ["genre-house", "genre-pop"] });
+  });
+
+  it("lets a draft drop to no genre", async () => {
+    await saved();
+    expect(await update({ genreIds: [] })).toEqual({});
+    expect(db.rows[0]).toMatchObject({ genres: [], title: "SOF-TEST Night" });
+  });
+
+  it("refuses to take the last genre from a published track and writes nothing", async () => {
+    const before = await saved({ status: "PUBLISHED", isFeatured: true });
+    const coverPath = await store("cover");
+    expect(await update({ genreIds: [], coverPath })).toEqual({ error: "A published track needs at least one genre." });
+    expect(db.rows).toEqual([before]);
+    expect([await exists(before.coverPath), await exists(coverPath)]).toEqual([true, false]);
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("still edits a published track that has no genre yet", async () => {
+    const before = await saved({ status: "PUBLISHED", genres: [] });
+    const coverPath = await store("cover");
+    expect(await update({ genreIds: [], coverPath })).toEqual({});
+    expect(db.rows[0]).toMatchObject({ title: "SOF-TEST Night", genres: [], coverPath });
+    expect([await exists(before.coverPath), await exists(coverPath)]).toEqual([false, true]);
+  });
+
+  it("refuses to take the last genre when the draft is published while the upload is checked", async () => {
+    const before = await saved();
+    track.findFirst.mockImplementationOnce(async () => {
+      const read = { ...db.rows[0] };
+      Object.assign(db.rows[0], { status: "PUBLISHED" });
+      return read;
+    });
+    expect((await update({ genreIds: [] })).error).toBeTruthy();
+    expect(db.rows).toEqual([{ ...before, status: "PUBLISHED" }]);
+  });
+
+  it.each(WRONG_GENRES)("refuses %s, deletes the new cover and writes nothing", async (_name, genreIds) => {
+    const before = await saved({ status: "PUBLISHED" });
+    const coverPath = await store("cover");
+    expect(await update({ genreIds, coverPath })).toEqual(BAD_GENRES);
+    expect(db.rows).toEqual([before]);
+    expect([await exists(before.coverPath), await exists(coverPath)]).toEqual([true, false]);
+  });
+
+  it("keeps the old cover and does not hide a database failure while the genres are saved", async () => {
+    const before = await saved();
+    const coverPath = await store("cover");
+    track.update.mockRejectedValueOnce(new Error("database down"));
+    await expect(update({ coverPath })).rejects.toThrow("database down");
+    expect(db.rows).toEqual([before]);
+    expect([await exists(before.coverPath), await exists(coverPath)]).toEqual([true, true]);
   });
 
   it("replaces the cover and deletes the old one", async () => {
@@ -573,6 +690,20 @@ describe("changeMyTrack", () => {
     await change("publish");
     expect(db.rows).toEqual([{ ...before, status: "PUBLISHED" }]);
     refreshed();
+  });
+
+  it("leaves a draft without a genre as a draft, only refreshes", async () => {
+    const before = await saved({ genres: [] });
+    await change("publish");
+    expect(db.rows).toEqual([before]);
+    refreshed();
+  });
+
+  it("does not hide a database failure while publishing", async () => {
+    const before = await saved();
+    track.count.mockRejectedValueOnce(new Error("database down"));
+    await expect(change("publish")).rejects.toThrow("database down");
+    expect(db.rows).toEqual([before]);
   });
 
   it("moves a published track back to draft and takes it off the featured list", async () => {

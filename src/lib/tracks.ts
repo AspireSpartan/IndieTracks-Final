@@ -29,6 +29,24 @@ export function toCard({ coverPath, ...track }: CardRow): TrackCardData {
   return { ...track, coverUrl: coverUrl({ id: track.id, coverPath }) };
 }
 
+export const PAGE_SIZE = 24;
+
+/** One page of public tracks that match `filter`, newest upload first. A page past the end gives the last page. */
+export async function getTrackPage(filter: Prisma.TrackWhereInput, page: number) {
+  const where: Prisma.TrackWhereInput = { AND: [publicTracks, filter] };
+  const total = await prisma.track.count({ where });
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const current = Math.min(page, pages);
+  const rows = await prisma.track.findMany({
+    where,
+    select: cardFields,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip: (current - 1) * PAGE_SIZE,
+    take: PAGE_SIZE,
+  });
+  return { tracks: rows.map(toCard), total, page: current, pages };
+}
+
 export async function getHomeTracks() {
   const [featured, releases, top] = await Promise.all([
     prisma.track.findMany({ where: { ...publicTracks, isFeatured: true }, select: cardFields, orderBy: { updatedAt: "desc" }, take: 4 }),

@@ -11,11 +11,6 @@ if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
   throw new Error("The demo seed runs only against a local database.");
 }
 
-const GENRES = [
-  "Bass House", "Future House", "House", "Tech House", "Progressive House", "Techno", "Trance",
-  "Drum & Bass", "Dubstep", "R&B", "Hip Hop", "Electro", "Budots",
-];
-
 const TRACKS = [
   { id: "demo-1", title: "Harbor Lights", bpm: 124, key: "A min", root: 220, genre: "Progressive House", plays: 910, featured: true, exclusive: true },
   { id: "demo-2", title: "Jeepney Run", bpm: 140, key: "E min", root: 164.81, genre: "Budots", plays: 1320, featured: true, exclusive: false },
@@ -64,8 +59,6 @@ const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.
 const folder = join(process.env.STORAGE_LOCAL_DIR || "./storage", "demo");
 await mkdir(folder, { recursive: true });
 
-for (const name of GENRES) await prisma.genre.upsert({ where: { name }, create: { name }, update: {} });
-
 // This account has no password, so nobody can sign in with it.
 await prisma.user.upsert({
   where: { id: "demo-producer" },
@@ -99,5 +92,5 @@ for (const track of TRACKS) {
   await prisma.track.upsert({ where: { id: track.id }, create: { id: track.id, ...data }, update: data });
 }
 
-console.log(`Seeded ${GENRES.length} genres and ${TRACKS.length} demo tracks.`);
+console.log(`Seeded ${TRACKS.length} demo tracks.`);
 await prisma.$disconnect();

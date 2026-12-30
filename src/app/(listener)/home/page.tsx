@@ -4,8 +4,9 @@ import { AddToPlaylistButton } from "@/components/library/add-to-playlist-button
 import { FavoriteButton } from "@/components/library/favorite-button";
 import { LibraryNav } from "@/components/library/library-nav";
 import { Cover } from "@/components/tracks/cover";
+import { TrackCard } from "@/components/tracks/track-card";
 import { PlayButton } from "@/components/player/play-button";
-import { getHomeTracks, type TrackCardData } from "@/lib/tracks";
+import { getHomeTracks } from "@/lib/tracks";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -87,30 +88,5 @@ export default async function HomePage() {
         </aside>
       </div>
     </div>
-  );
-}
-
-function TrackCard({ track, queue }: { track: TrackCardData; queue: TrackCardData[] }) {
-  return (
-    <li className="overflow-hidden rounded-lg bg-surface shadow-lg transition-transform hover:-translate-y-1">
-      <div className="relative aspect-square">
-        <Cover id={track.id} src={track.coverUrl} className="absolute inset-0" />
-        {track.isExclusive && (
-          <span className="absolute left-0 top-2 rounded-r bg-brand px-2 py-1 text-xs font-bold uppercase text-black">Exclusive</span>
-        )}
-        <div className="absolute bottom-2 right-2">
-          <PlayButton track={track} queue={queue} />
-        </div>
-      </div>
-      <div className="p-3">
-        <h3 className="truncate text-sm font-semibold">{track.title}</h3>
-        <p className="truncate text-sm text-dim">{track.artist}</p>
-        <div className="mt-2 flex items-center gap-1">
-          <FavoriteButton track={track} />
-          <AddToPlaylistButton track={track} />
-        </div>
-        {track.label && <p className="mt-1 truncate text-xs text-dim">{track.label}</p>}
-      </div>
-    </li>
   );
 }

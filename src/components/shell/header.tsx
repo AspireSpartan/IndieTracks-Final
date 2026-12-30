@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { LogoutButton } from "@/components/auth/logout-button";
+import { SearchBox } from "@/components/shell/search-box";
 import { isAdmin } from "@/lib/permissions";
 import { getViewer } from "@/lib/session";
 
 // Give an item an href when you build its page. Until then it shows as dimmed text.
 const NAV: { label: string; href?: string }[] = [
   { label: "Home", href: "/home" },
-  { label: "Genres" },
+  { label: "Genres", href: "/genres" },
   { label: "Top Charts" },
   { label: "Albums" },
   { label: "Trending" },
@@ -38,6 +39,7 @@ export async function Header() {
           </ul>
         </nav>
       </div>
+      <SearchBox />
       {viewer ? (
         <div className="flex items-center gap-5 text-soft">
           {isAdmin(viewer) && (
