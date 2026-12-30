@@ -18,15 +18,16 @@ export const cardFields = {
   musicalKey: true,
   isExclusive: true,
   coverPath: true,
+  producer: { select: { producerProfile: { select: { id: true } } } },
 } satisfies Prisma.TrackSelect;
 
 type CardRow = Prisma.TrackGetPayload<{ select: typeof cardFields }>;
 
-/** What a track card gets. The browser sees a cover address, never the storage path. */
-export type TrackCardData = Omit<CardRow, "coverPath"> & { coverUrl: string | null };
+/** What a track card gets. The browser sees a cover address and the profile id, never the storage path or the user id. */
+export type TrackCardData = Omit<CardRow, "coverPath" | "producer"> & { coverUrl: string | null; artistId: string | null };
 
-export function toCard({ coverPath, ...track }: CardRow): TrackCardData {
-  return { ...track, coverUrl: coverUrl({ id: track.id, coverPath }) };
+export function toCard({ coverPath, producer, ...track }: CardRow): TrackCardData {
+  return { ...track, coverUrl: coverUrl({ id: track.id, coverPath }), artistId: producer.producerProfile?.id ?? null };
 }
 
 export const PAGE_SIZE = 24;

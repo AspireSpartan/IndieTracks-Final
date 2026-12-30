@@ -44,8 +44,16 @@ const compareBy = (orderBy: Record<string, "asc" | "desc">[]) => (a: Row, b: Row
   return 0;
 };
 
-const pick = (row: Row, select: Record<string, unknown>) =>
-  Object.fromEntries(Object.keys(select).filter((key) => select[key] === true).map((key) => [key, row[key]]));
+// Plain columns, and one level of nested select (the producer's profile id), as Prisma gives them.
+const pick = (row: Row | null, select: Record<string, unknown>): Row =>
+  Object.fromEntries(
+    Object.keys(select).flatMap((key) => {
+      const want = select[key];
+      if (want === true) return [[key, row?.[key]]];
+      const nested = (want as { select?: Row } | null)?.select;
+      return nested ? [[key, row?.[key] == null ? null : pick(row[key] as Row, nested)]] : [];
+    }),
+  );
 
 function trackFindMany({ where, select, orderBy = [], skip = 0, take }: Row) {
   const found = db.tracks
@@ -70,7 +78,7 @@ prisma.genre = {
     }),
 };
 
-const live = { status: "PUBLISHED", producer: { status: "ACTIVE", producerProfile: { status: "APPROVED" } } };
+const live = { status: "PUBLISHED", producer: { status: "ACTIVE", producerProfile: { id: "profile-1", status: "APPROVED" } } };
 let nextId = 0;
 function track(fields: Row = {}) {
   nextId += 1;

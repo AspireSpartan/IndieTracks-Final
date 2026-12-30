@@ -62,7 +62,7 @@ const user = (id: string, { status = "ACTIVE", profile = "APPROVED", role = "LIS
   status,
   name: `SOF-TEST ${id}`,
   email: `${id}@sof-test.invalid`,
-  producerProfile: { status: profile },
+  producerProfile: { id: `profile-${id}`, status: profile },
 });
 
 const day = (n: number) => new Date(Date.UTC(2026, 0, n));
@@ -149,6 +149,7 @@ describe("findPlaylist", () => {
           bpm: null,
           musicalKey: null,
           isExclusive: false,
+          artistId: "profile-producer",
           coverUrl: expect.stringMatching(/^\/api\/tracks\/a\/cover\?v=/),
         },
       ],

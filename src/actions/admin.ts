@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { canManage } from "@/lib/permissions";
+import { LINKS, type LinkName } from "@/lib/profile-rules";
 import { requireAdmin } from "@/lib/session";
+import { deleteFile } from "@/lib/storage";
 
 // Each action checks the admin again, validates its input, and records an AuditLog row
 // in the same transaction as the change.
@@ -89,4 +91,34 @@ export async function moderateAlbum(form: FormData) {
     }),
   ]);
   revalidatePath("/admin", "layout");
+}
+
+/** Empties what a producer wrote on their public profile, and the picture. The name, status and tracks stay. */
+export async function clearProfile(form: FormData) {
+  const admin = await requireAdmin();
+  const { userId } = z.object({ userId: id }).parse(Object.fromEntries(form));
+
+  const target = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  if (!canManage(admin, target)) throw new Error("Admin accounts can't be changed here.");
+
+  const links = Object.fromEntries(LINKS.map(({ name }) => [name, null])) as Record<LinkName, null>;
+  const picturePath = await prisma.$transaction(async (tx) => {
+    const where = { userId };
+    // This write comes first: it locks the profile, so the path read next is the one cleared.
+    await tx.producerProfile.update({ where, data: { updatedAt: new Date() } });
+    const profile = await tx.producerProfile.findUnique({ where, select: { picturePath: true } });
+    await tx.producerProfile.update({
+      where,
+      data: { bio: null, city: null, country: null, picturePath: null, roles: [], ...links },
+    });
+    await tx.auditLog.create({
+      data: { actorId: admin.id, action: "profile.clear", targetType: "User", targetId: userId },
+    });
+    return profile?.picturePath;
+  });
+  // Only now that the change is committed.
+  if (picturePath) await deleteFile(picturePath);
+  revalidatePath("/admin", "layout");
+  revalidatePath("/studio", "layout");
+  revalidatePath("/(listener)", "layout");
 }

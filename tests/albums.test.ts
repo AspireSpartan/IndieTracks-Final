@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { findAlbum, getAlbumPage } from "@/lib/albums";
+import { findAlbum, getAlbumPage, getProducerAlbums } from "@/lib/albums";
 import { matches } from "./fake-where";
 
 type Row = Record<string, unknown>;
@@ -50,7 +50,7 @@ function albumFindMany({ where, select, orderBy = [], skip = 0, take }: Query) {
   return rows.map((row) => project(row, select));
 }
 
-const active = { status: "ACTIVE", producerProfile: { status: "APPROVED" } };
+const active = { status: "ACTIVE", producerProfile: { id: "profile-1", status: "APPROVED" } };
 const NOT_PUBLIC_PRODUCER: [string, Row][] = [
   ["a suspended producer", { ...active, status: "SUSPENDED" }],
   ["an unapproved producer", { ...active, producerProfile: { status: "PENDING" } }],
@@ -90,6 +90,7 @@ function add(id: string, fields: Row = {}) {
     status: "PUBLISHED",
     createdAt: new Date("2026-01-01T00:00:00Z"),
     producer: active,
+    producerId: "u1",
     items: [item(`${id}-track`, 1)],
     ...fields,
   });
@@ -186,10 +187,12 @@ describe("what a public album shows", () => {
     add("a", { coverPath: "covers/own.jpg" });
 
     const [card] = (await getAlbumPage(1)).albums;
-    expect(Object.keys(card).sort()).toEqual(["artist", "coverUrl", "id", "title", "trackCount"]);
+    expect(Object.keys(card).sort()).toEqual(["artist", "artistId", "coverUrl", "id", "title", "trackCount"]);
     const album = (await findAlbum("a"))!;
-    expect(Object.keys(album).sort()).toEqual(["artist", "coverUrl", "id", "title", "tracks"]);
-    expect(Object.keys(album.tracks[0]).sort()).toEqual(["artist", "bpm", "coverUrl", "id", "isExclusive", "label", "musicalKey", "title"]);
+    expect(Object.keys(album).sort()).toEqual(["artist", "artistId", "coverUrl", "id", "title", "tracks"]);
+    expect(Object.keys(album.tracks[0]).sort()).toEqual(["artist", "artistId", "bpm", "coverUrl", "id", "isExclusive", "label", "musicalKey", "title"]);
+    expect(card.artistId).toBe("profile-1");
+    expect(album.artistId).toBe("profile-1");
     expect(JSON.stringify([card, album])).not.toContain("covers/");
   });
 });
@@ -240,5 +243,36 @@ describe("getAlbumPage", () => {
 
   it("has one empty page when there are no albums", async () => {
     expect(await getAlbumPage(3)).toEqual({ albums: [], total: 0, page: 1, pages: 1 });
+  });
+});
+
+describe("getProducerAlbums", () => {
+  beforeEach(() => {
+    add("mine-old", { createdAt: new Date("2026-01-01T00:00:00Z") });
+    add("mine-new", { createdAt: new Date("2026-03-01T00:00:00Z") });
+    add("theirs", { producerId: "u2" });
+    add("mine-draft", { status: "DRAFT" });
+    add("mine-hidden-tracks", { items: [item("x", 1, { status: "REMOVED" })] });
+  });
+
+  it("gives only that producer's public albums, newest first", async () => {
+    expect(ids(await getProducerAlbums("u1"))).toEqual(["mine-new", "mine-old"]);
+  });
+
+  it("gives the card shape with a cover address, never a storage path", async () => {
+    const [first] = await getProducerAlbums("u1");
+    expect(first).toEqual({
+      id: "mine-new",
+      title: "Album mine-new",
+      artist: "Artist",
+      artistId: "profile-1",
+      trackCount: 1,
+      coverUrl: cover("mine-new-track"),
+    });
+  });
+
+  it("gives every public album, not only one page", async () => {
+    for (let i = 0; i < 25; i++) add(`bulk-${numbered(25)[i]}`);
+    expect(await getProducerAlbums("u1")).toHaveLength(27);
   });
 });

@@ -27,6 +27,7 @@ const album = (id: string, title: string, trackCount: number) => ({
   id,
   title,
   artist: "Ana",
+  artistId: "profile-ana",
   trackCount,
   coverUrl: null,
 });
@@ -35,6 +36,7 @@ const track = (id: string, title: string) => ({
   id,
   title,
   artist: "Ana",
+  artistId: "profile-ana",
   label: null,
   bpm: null,
   musicalKey: null,
@@ -96,6 +98,7 @@ describe("/albums/[id]", () => {
       id: "a1",
       title: "Night Drive",
       artist: "Ana",
+      artistId: null,
       coverUrl: null,
       tracks: [track("t1", "First Light"), track("t2", "Second Wind")],
     });
@@ -107,9 +110,15 @@ describe("/albums/[id]", () => {
     expect(html).toContain('href="/albums"');
   });
 
+  it("links the artist name to the artist's page", async () => {
+    find.mockResolvedValue({ id: "a1", title: "Night Drive", artist: "Ana", artistId: "profile-ana", coverUrl: null, tracks: [] });
+    const html = text(renderToStaticMarkup(await AlbumPage({ params: Promise.resolve({ id: "a1" }) })));
+    expect(html).toMatch(/By <a [^>]*href="\/artists\/profile-ana"[^>]*>Ana<\/a>/);
+  });
+
   // A title or artist name with no spaces must break inside the page instead of widening it.
   it("lets a long unbroken title and artist name wrap", async () => {
-    find.mockResolvedValue({ id: "a1", title: "Night Drive", artist: "Ana", coverUrl: null, tracks: [] });
+    find.mockResolvedValue({ id: "a1", title: "Night Drive", artist: "Ana", artistId: null, coverUrl: null, tracks: [] });
     const html = renderToStaticMarkup(await AlbumPage({ params: Promise.resolve({ id: "a1" }) }));
     expect(html).toMatch(/<div class="[^"]*wrap-anywhere[^"]*"><h1[^>]*>Night Drive<\/h1><p[^>]*>By /);
   });
@@ -121,14 +130,14 @@ describe("/albums/[id]", () => {
   });
 
   it("uses the album title in the page title, else Album", async () => {
-    find.mockResolvedValue({ id: "a1", title: "Night Drive", artist: "Ana", coverUrl: null, tracks: [] });
+    find.mockResolvedValue({ id: "a1", title: "Night Drive", artist: "Ana", artistId: null, coverUrl: null, tracks: [] });
     expect(await generateMetadata({ params: Promise.resolve({ id: "a1" }) })).toEqual({ title: "Night Drive" });
     find.mockResolvedValue(null);
     expect(await generateMetadata({ params: Promise.resolve({ id: "x" }) })).toEqual({ title: "Album" });
   });
 
   it("does not ask for a sign-in", async () => {
-    find.mockResolvedValue({ id: "a1", title: "Night Drive", artist: "Ana", coverUrl: null, tracks: [] });
+    find.mockResolvedValue({ id: "a1", title: "Night Drive", artist: "Ana", artistId: null, coverUrl: null, tracks: [] });
     await AlbumPage({ params: Promise.resolve({ id: "a1" }) });
     expect(getViewer).not.toHaveBeenCalled();
   });

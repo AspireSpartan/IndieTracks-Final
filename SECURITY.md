@@ -23,5 +23,5 @@ If you fork this project, turn on push protection in your own copy: **Settings >
 - Never prefix a secret with `NEXT_PUBLIC_`. That sends it to every visitor.
 - Turn on row level security for every new table in its migration. A test fails if you forget.
 - Record admin changes in `AuditLog`.
-- Check `canUpload` from `src/lib/permissions.ts`, not only `canPublish`, in anything that uploads a file or publishes a track or album. An unverified email is refused there.
+- Check `canUpload` from `src/lib/permissions.ts`, not only `canPublish`, in anything that uploads a file, saves a public profile or publishes a track or album. An unverified email is refused there.
 - Never log an email's link, its token or the address it went to, not even in an error message.

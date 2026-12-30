@@ -22,6 +22,7 @@ const card = (id: string, title: string) => ({
   id,
   title,
   artist: "Ana",
+  artistId: null,
   label: null,
   bpm: null,
   musicalKey: null,

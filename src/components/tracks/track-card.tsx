@@ -1,3 +1,4 @@
+import { ArtistLink } from "@/components/artists/artist-link";
 import { AddToPlaylistButton } from "@/components/library/add-to-playlist-button";
 import { FavoriteButton } from "@/components/library/favorite-button";
 import { PlayButton } from "@/components/player/play-button";
@@ -20,7 +21,9 @@ export function TrackCard({ track, queue, heading = "h3" }: { track: TrackCardDa
       </div>
       <div className="p-3">
         <Heading className="truncate text-sm font-semibold">{track.title}</Heading>
-        <p className="truncate text-sm text-dim">{track.artist}</p>
+        <p className="truncate text-sm text-dim">
+          <ArtistLink id={track.artistId} name={track.artist} />
+        </p>
         <div className="mt-2 flex items-center gap-1">
           <FavoriteButton track={track} />
           <AddToPlaylistButton track={track} />

@@ -25,6 +25,7 @@ const { db, buttons, requireAdmin, revalidatePath, prisma } = vi.hoisted(() => (
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/db", () => ({ prisma }));
 vi.mock("@/lib/session", () => ({ requireAdmin }));
+vi.mock("@/lib/storage", () => ({ deleteFile: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/admin" }));
 vi.mock("@/components/auth/logout-button", () => ({ LogoutButton: () => "LOGOUT" }));

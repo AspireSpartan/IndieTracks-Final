@@ -10,6 +10,11 @@ export function coverUrl({ id, coverPath }: { id: string; coverPath: string | nu
   return coverPath ? versioned(`/api/tracks/${encodeURIComponent(id)}/cover`, coverPath) : null;
 }
 
+/** Where the browser loads an artist's picture, or null. */
+export function pictureUrl({ id, picturePath }: { id: string; picturePath: string | null }) {
+  return picturePath ? versioned(`/api/artists/${encodeURIComponent(id)}/picture`, picturePath) : null;
+}
+
 /** The album's own cover, else that of the first of the given tracks that has one, else null. */
 export function albumCover(
   album: { id: string; coverPath: string | null },

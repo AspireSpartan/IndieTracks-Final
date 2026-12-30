@@ -127,7 +127,13 @@ describe("sending covers", () => {
   });
 });
 
-const card = (id: string, coverPath: string | null) => ({ id, title: `SOF-TEST ${id}`, artist: "SOF-TEST", coverPath });
+const card = (id: string, coverPath: string | null) => ({
+  id,
+  title: `SOF-TEST ${id}`,
+  artist: "SOF-TEST",
+  coverPath,
+  producer: { producerProfile: { id: `profile-${id}` } },
+});
 
 /** Answers each list query with its own tracks, giving back only the selected columns, as Prisma does. */
 function homeRows(...lists: ReturnType<typeof card>[][]) {

@@ -27,4 +27,13 @@ describe("applyAsProducer", () => {
     expect(await applyAsProducer({ artistName: "SOF-TEST Listener" })).toEqual({});
     expect(upsert).toHaveBeenCalledOnce();
   });
+
+  // Public text is only set on the profile page, so an application can't set it unseen.
+  it("does not save a bio sent with an application", async () => {
+    viewer("LISTENER");
+    const request = { artistName: "SOF-TEST Listener", bio: "SOF-TEST hidden text" };
+    expect(await applyAsProducer(request)).toEqual({});
+    expect(upsert.mock.calls[0][0].create).not.toHaveProperty("bio");
+    expect(upsert.mock.calls[0][0].update).not.toHaveProperty("bio");
+  });
 });

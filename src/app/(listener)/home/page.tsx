@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { ArtistLink } from "@/components/artists/artist-link";
 import { AddToPlaylistButton } from "@/components/library/add-to-playlist-button";
 import { FavoriteButton } from "@/components/library/favorite-button";
 import { LibraryNav } from "@/components/library/library-nav";
@@ -43,7 +44,9 @@ export default async function HomePage() {
                   <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black/80 to-transparent p-4 pt-10">
                     <div className="min-w-0">
                       <p className="truncate font-bold">{track.title}</p>
-                      <p className="truncate text-sm text-soft">{track.artist}</p>
+                      <p className="truncate text-sm text-soft">
+                        <ArtistLink id={track.artistId} name={track.artist} />
+                      </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <FavoriteButton track={track} />
@@ -75,7 +78,9 @@ export default async function HomePage() {
                 <span className="w-5 shrink-0 text-dim">{index + 1}.</span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold text-brand">{track.title}</p>
-                  <p className="truncate text-sm text-dim">{track.artist}</p>
+                  <p className="truncate text-sm text-dim">
+                    <ArtistLink id={track.artistId} name={track.artist} />
+                  </p>
                   <div className="mt-1 flex items-center gap-1">
                     <FavoriteButton track={track} />
                     <AddToPlaylistButton track={track} />

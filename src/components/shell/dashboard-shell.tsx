@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, AudioLines, Disc3, LayoutDashboard, Menu, Mic2, Music, Users, X } from "lucide-react";
+import { ArrowLeft, AudioLines, Disc3, LayoutDashboard, Menu, Mic2, Music, UserRound, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -23,6 +23,7 @@ const MENUS = {
     links: [
       { href: "/studio", label: "My tracks", icon: AudioLines },
       { href: "/studio/albums", label: "My albums", icon: Disc3 },
+      { href: "/studio/profile", label: "My profile", icon: UserRound },
     ],
   },
 };

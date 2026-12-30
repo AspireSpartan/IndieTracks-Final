@@ -8,7 +8,6 @@ import { requireViewer } from "@/lib/session";
 
 const application = z.object({
   artistName: z.string().trim().min(2).max(60),
-  bio: z.string().trim().max(500).optional(),
 });
 
 /** Starts, or restarts after a rejection, a producer application. An admin decides it. */

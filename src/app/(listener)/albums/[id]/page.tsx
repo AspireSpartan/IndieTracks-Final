@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { ArtistLink } from "@/components/artists/artist-link";
 import { trackCountText } from "@/components/albums/album-card";
 import { TrackList } from "@/components/library/track-list";
 import { Cover } from "@/components/tracks/cover";
@@ -32,7 +33,7 @@ export default async function AlbumPage({ params }: Props) {
         <div className="wrap-anywhere">
           <h1 className="text-2xl font-semibold">{album.title}</h1>
           <p className="mt-1 text-dim">
-            By {album.artist} · {trackCountText(album.tracks.length)}
+            By <ArtistLink id={album.artistId} name={album.artist} /> · {trackCountText(album.tracks.length)}
           </p>
         </div>
       </div>

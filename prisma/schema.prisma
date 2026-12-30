@@ -36,6 +36,17 @@ enum AlbumStatus {
   REMOVED
 }
 
+enum ArtistRole {
+  DJ
+  PRODUCER
+  SINGER
+  RAPPER
+  SONGWRITER
+  BAND
+  INSTRUMENTALIST
+  SOUND_ENGINEER
+}
+
 // ---- Accounts. User, Session, Account and Verification follow Better Auth's core schema. ----
 
 model User {
@@ -113,15 +124,28 @@ model RateLimit {
 
 /// Created when someone applies to be a producer. Uploading unlocks at APPROVED.
 model ProducerProfile {
-  id         String         @id @default(cuid())
-  userId     String         @unique
-  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  artistName String
-  bio        String?
-  status     ProducerStatus @default(PENDING)
-  decidedAt  DateTime?
-  createdAt  DateTime       @default(now())
-  updatedAt  DateTime       @updatedAt
+  id            String         @id @default(cuid())
+  userId        String         @unique
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  artistName    String
+  bio           String?
+  /// A path inside the storage folder or bucket, never a public URL.
+  picturePath   String?
+  city          String?
+  /// A two-letter country code.
+  country       String?
+  roles         ArtistRole[]   @default([])
+  facebookUrl   String?
+  instagramUrl  String?
+  tiktokUrl     String?
+  youtubeUrl    String?
+  soundcloudUrl String?
+  spotifyUrl    String?
+  websiteUrl    String?
+  status        ProducerStatus @default(PENDING)
+  decidedAt     DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 
   @@index([status])
 }

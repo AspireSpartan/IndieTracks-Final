@@ -60,7 +60,7 @@ function playGroupBy({ by, where, _count, orderBy = [], take }: Row) {
   return rows.slice(0, take as number | undefined);
 }
 
-const active = { status: "ACTIVE", producerProfile: { status: "APPROVED" } };
+const active = { status: "ACTIVE", producerProfile: { id: "profile-1", status: "APPROVED" } };
 const NOT_PUBLIC: [string, Row][] = [
   ["a draft", { status: "DRAFT" }],
   ["a removed track", { status: "REMOVED" }],
@@ -154,7 +154,7 @@ describe("getAllTimeChart", () => {
   it("sends only the card fields", async () => {
     add("a");
     const [card] = await getAllTimeChart();
-    expect(Object.keys(card).sort()).toEqual(["artist", "bpm", "coverUrl", "id", "isExclusive", "label", "musicalKey", "title"]);
+    expect(Object.keys(card).sort()).toEqual(["artist", "artistId", "bpm", "coverUrl", "id", "isExclusive", "label", "musicalKey", "title"]);
   });
 
   it("is empty when nothing was played", async () => {
@@ -221,7 +221,7 @@ describe("getRecentChart", () => {
     add("a");
     played("a", 1);
     const [card] = await getRecentChart(7, NOW);
-    expect(Object.keys(card).sort()).toEqual(["artist", "bpm", "coverUrl", "id", "isExclusive", "label", "musicalKey", "title"]);
+    expect(Object.keys(card).sort()).toEqual(["artist", "artistId", "bpm", "coverUrl", "id", "isExclusive", "label", "musicalKey", "title"]);
   });
 
   it("is empty when nothing was played in the window, whatever the all-time count", async () => {

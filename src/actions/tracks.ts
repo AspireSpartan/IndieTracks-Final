@@ -125,8 +125,9 @@ export async function createTrack(
   const cover = coverPath === undefined ? undefined : ownUpload(coverPath, "cover", viewer.id);
   if (!audio || cover === null || (cover && cover.trackId !== audio.trackId)) return { error: UPLOAD_AGAIN };
 
-  // An album's cover is uploaded under the album's id, so no new track has one. This too comes before anything
-  // that deletes: a refused request must not take the album's cover with it.
+  // An album's cover is uploaded under the album's id and the profile picture under the profile's, so no new track
+  // has either. These too come before anything that deletes: a refused request must not take that image with it.
+  if (audio.trackId === viewer.producerProfile!.id) return { error: UPLOAD_AGAIN };
   if (await prisma.album.findUnique({ where: { id: audio.trackId }, select: { id: true } })) {
     return { error: UPLOAD_AGAIN };
   }

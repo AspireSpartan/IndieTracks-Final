@@ -113,7 +113,7 @@ const PRODUCER = {
   role: "PRODUCER",
   status: "ACTIVE",
   emailVerified: true,
-  producerProfile: { status: "APPROVED", artistName: "SOF-TEST Artist" },
+  producerProfile: { id: "profile-me", status: "APPROVED", artistName: "SOF-TEST Artist" },
 };
 
 let base: string;
@@ -577,6 +577,30 @@ describe("createTrack and an album's cover", () => {
 
     expect(await exists(audioPath)).toBe(true);
     expect(db.rows).toEqual([]);
+  });
+});
+
+describe("createTrack and the profile picture", () => {
+  const neverSent = async () => `uploads/me/profile-me/audio-${randomUUID()}.mp3`;
+
+  // A hand-made request: both paths name the producer's profile id, and the cover is the picture in use.
+  it.each<[string, () => Promise<string>, Partial<TrackDetails>]>([
+    ["a bad title", neverSent, { title: "" }],
+    ["a genre twice", neverSent, { genreIds: ["genre-house", "genre-house"] }],
+    ["audio that never arrived", neverSent, {}],
+    ["a file that is not audio", () => store("audio", { trackId: "profile-me", head: HEADS.html }), {}],
+    ["nothing else wrong", () => store("audio", { trackId: "profile-me" }), {}],
+  ])("keeps the picture and saves nothing, with %s", async (_name, audio, change) => {
+    const coverPath = await store("cover", { trackId: "profile-me" });
+    const audioPath = await audio();
+
+    expect(await createTrack({ ...details, ...change, audioPath, coverPath })).toEqual({
+      error: "Upload the file again.",
+    });
+
+    expect(await exists(coverPath)).toBe(true);
+    expect(db.rows).toEqual([]);
+    expect(track.create).not.toHaveBeenCalled();
   });
 });
 

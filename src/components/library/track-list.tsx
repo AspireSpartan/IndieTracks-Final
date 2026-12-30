@@ -1,3 +1,4 @@
+import { ArtistLink } from "@/components/artists/artist-link";
 import type { ReactNode } from "react";
 import { Cover } from "@/components/tracks/cover";
 import { PlayButton } from "@/components/player/play-button";
@@ -39,7 +40,9 @@ export function TrackList({
               {/* A minimum width makes the row wrap the buttons below the title on narrow screens. */}
               <div className="min-w-40 flex-1">
                 <p className="truncate font-semibold">{track.title}</p>
-                <p className="truncate text-sm text-dim">{track.artist}</p>
+                <p className="truncate text-sm text-dim">
+                  <ArtistLink id={track.artistId} name={track.artist} />
+                </p>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2">
                 <PlayButton track={track} queue={tracks} small />
