@@ -138,12 +138,11 @@ describe("empty messages", () => {
 });
 
 describe("header items", () => {
-  it("links Top Charts and Trending, and Albums stays text", async () => {
+  it("links Top Charts, Albums and Trending", async () => {
     const { Header } = await import("@/components/shell/header");
     const html = renderToStaticMarkup(await Header());
     expect(html).toContain('href="/charts"');
+    expect(html).toContain('href="/albums"');
     expect(html).toContain('href="/trending"');
-    expect(html).not.toContain('href="/albums"');
-    expect(html).toMatch(/<span title="Not built yet"[^>]*>Albums<\/span>/);
   });
 });

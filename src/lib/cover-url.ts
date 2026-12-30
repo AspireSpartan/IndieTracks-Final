@@ -1,7 +1,21 @@
-/** Where the browser loads a track's cover, or null. The version changes with the file, so a new cover shows at once. */
-export function coverUrl({ id, coverPath }: { id: string; coverPath: string | null }) {
-  if (!coverPath) return null;
+/** The version changes with the file, so a new cover shows at once. */
+function versioned(address: string, coverPath: string) {
   const fileName = coverPath.slice(coverPath.lastIndexOf("/") + 1);
   const version = fileName.replace(/\.[^.]*$/, "").slice(-8);
-  return `/api/tracks/${encodeURIComponent(id)}/cover?v=${encodeURIComponent(version)}`;
+  return `${address}?v=${encodeURIComponent(version)}`;
+}
+
+/** Where the browser loads a track's cover, or null. */
+export function coverUrl({ id, coverPath }: { id: string; coverPath: string | null }) {
+  return coverPath ? versioned(`/api/tracks/${encodeURIComponent(id)}/cover`, coverPath) : null;
+}
+
+/** The album's own cover, else that of the first of the given tracks that has one, else null. */
+export function albumCover(
+  album: { id: string; coverPath: string | null },
+  tracks: { id: string; coverPath: string | null }[],
+) {
+  if (album.coverPath) return versioned(`/api/albums/${encodeURIComponent(album.id)}/cover`, album.coverPath);
+  const track = tracks.find((each) => each.coverPath);
+  return track ? coverUrl(track) : null;
 }

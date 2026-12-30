@@ -82,9 +82,18 @@ const { env, db, track, genre, transaction, requireProducer, revalidatePath, buc
     revalidatePath: vi.fn(),
   };
 });
+// All createTrack asks of the album table is whether an id is an album's.
+const album = vi.hoisted(() => {
+  const ids: string[] = [];
+  const findUnique = vi.fn(async ({ where }: { where: { id: string } }) => {
+    if (Object.keys(where).join() !== "id") throw new Error("The fake table only finds an album by its id");
+    return ids.includes(where.id) ? { id: where.id } : null;
+  });
+  return { ids, findUnique };
+});
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", () => ({ env }));
-vi.mock("@/lib/db", () => ({ prisma: { track, genre, $transaction: transaction } }));
+vi.mock("@/lib/db", () => ({ prisma: { track, genre, album, $transaction: transaction } }));
 vi.mock("@/lib/session", () => ({ requireProducer }));
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("@supabase/supabase-js", () => ({
@@ -461,6 +470,43 @@ describe("createTrack", () => {
     });
     expect(await create({ ...wrong, audioPath, coverPath })).toEqual({ error: "This track is already saved." });
     expect([await exists(audioPath), await exists(coverPath)]).toEqual([true, true]);
+  });
+});
+
+describe("createTrack and an album's cover", () => {
+  beforeEach(() => void album.ids.push("album-1"));
+  afterEach(() => void album.ids.splice(0));
+
+  const neverSent = async () => `uploads/me/album-1/audio-${randomUUID()}.mp3`;
+
+  // A hand-made request: both paths name the album's id, and the cover is the one the album shows.
+  it.each<[string, () => Promise<string>, Partial<TrackDetails>]>([
+    ["a bad title", neverSent, { title: "" }],
+    ["a genre twice", neverSent, { genreIds: ["genre-house", "genre-house"] }],
+    ["an unknown genre", neverSent, { genreIds: ["genre-none"] }],
+    ["audio that never arrived", neverSent, {}],
+    ["a file that is not audio", () => store("audio", { trackId: "album-1", head: HEADS.html }), {}],
+    ["nothing else wrong", () => store("audio", { trackId: "album-1" }), {}],
+  ])("keeps the cover and saves nothing, with %s", async (_name, audio, change) => {
+    const coverPath = await store("cover", { trackId: "album-1" });
+    const audioPath = await audio();
+
+    expect(await createTrack({ ...details, ...change, audioPath, coverPath })).toEqual({
+      error: "Upload the file again.",
+    });
+
+    expect(await exists(coverPath)).toBe(true);
+    expect(db.rows).toEqual([]);
+    expect(track.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses audio under an album's id without a cover too", async () => {
+    const audioPath = await store("audio", { trackId: "album-1" });
+
+    expect(await createTrack({ ...details, audioPath })).toEqual({ error: "Upload the file again." });
+
+    expect(await exists(audioPath)).toBe(true);
+    expect(db.rows).toEqual([]);
   });
 });
 

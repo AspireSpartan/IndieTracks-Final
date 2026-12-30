@@ -9,7 +9,7 @@ const NAV: { label: string; href?: string }[] = [
   { label: "Home", href: "/home" },
   { label: "Genres", href: "/genres" },
   { label: "Top Charts", href: "/charts" },
-  { label: "Albums" },
+  { label: "Albums", href: "/albums" },
   { label: "Trending", href: "/trending" },
 ];
 

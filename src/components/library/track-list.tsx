@@ -8,7 +8,7 @@ import { FavoriteButton } from "./favorite-button";
 import { KeepRowFocus } from "./keep-row-focus";
 
 /**
- * Rows of tracks: saved tracks and the charts. Play queues the visible rows. Hidden tracks appear only as a count, never by title.
+ * Rows of tracks: saved tracks, the charts and album pages. Play queues the visible rows. Hidden tracks appear only as a count, never by title.
  * `controls` adds page-specific buttons after the shared ones. `ranked` shows a rank number before each cover.
  */
 export function TrackList({

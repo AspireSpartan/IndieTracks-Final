@@ -6,8 +6,9 @@ import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { requireProducer } from "@/lib/session";
-import { createUploadUrl, deleteFile, inspectFile } from "@/lib/storage";
-import { contentMatches, type FileKind, parseUploadPath, RULES, uploadPath } from "@/lib/upload-rules";
+import { createUploadUrl, deleteFile } from "@/lib/storage";
+import { type FileKind, RULES, uploadPath } from "@/lib/upload-rules";
+import { CHECK_FAILED, checkFile, FILE_ERRORS, ownUpload, refuse, type Upload, UPLOAD_AGAIN } from "@/lib/uploads";
 
 // Each action checks the producer again and only touches that producer's own tracks and files.
 // Admins moderate tracks in admin.ts. Nothing here writes to the audit log.
@@ -65,12 +66,6 @@ const DETAIL_ERRORS: Record<string, string> = {
 };
 const detailError = (error: z.ZodError) => DETAIL_ERRORS[String(error.issues[0].path[0])];
 
-const FILE_ERRORS: Record<FileKind, string> = {
-  audio: "Choose an MP3, WAV or FLAC file of up to 50 MB.",
-  cover: "Choose a JPG, PNG or WebP image of up to 5 MB.",
-};
-const UPLOAD_AGAIN = "Upload the file again.";
-const CHECK_FAILED = "The upload could not be checked. Try again.";
 const ALREADY_SAVED = "This track is already saved.";
 const CANT_EDIT = "This track can't be edited.";
 const NEEDS_GENRE = "A published track needs at least one genre.";
@@ -81,40 +76,6 @@ class NeedsGenre extends Error {}
 /** True if every id names a genre that exists. The ids are already known not to repeat. */
 const genresExist = async (ids: string[]) =>
   (await prisma.genre.count({ where: { id: { in: ids } } })) === ids.length;
-
-/** The parts of a path, if it is this producer's upload of this kind. */
-function ownUpload(path: string, kind: FileKind, ownerId: string) {
-  const parts = parseUploadPath(path);
-  // Some disks ignore case, so TRACK-1 would name the files of track-1. Real track ids are lower case.
-  // The rest of the path is already fixed: parseUploadPath and the owner check allow one spelling only.
-  const own = parts?.ownerId === ownerId && parts.kind === kind && parts.trackId === parts.trackId.toLowerCase();
-  return own ? { ...parts, path } : null;
-}
-
-type Upload = NonNullable<ReturnType<typeof ownUpload>>;
-
-/**
- * "good" if the stored file is there, within the limit and really what its name says, else "bad".
- * "unread" means storage could not be read just now, so nothing is known about the file.
- */
-async function checkFile({ path, kind, extension }: Upload) {
-  let file;
-  try {
-    file = await inspectFile(path);
-  } catch (error) {
-    console.error(error);
-    return "unread";
-  }
-  const good =
-    !!file && file.size >= 1 && file.size <= RULES[kind].maxBytes && contentMatches(extension, file.head);
-  return good ? "good" : "bad";
-}
-
-/** Refuses a save and removes the new files that came with it, so they don't pile up unused. */
-async function refuse(error: string, files: Upload[]) {
-  await Promise.all(files.map((file) => deleteFile(file.path)));
-  return { error };
-}
 
 function refreshPages() {
   revalidatePath("/studio", "layout");
@@ -159,6 +120,12 @@ export async function createTrack(
   const audio = ownUpload(audioPath, "audio", viewer.id);
   const cover = coverPath === undefined ? undefined : ownUpload(coverPath, "cover", viewer.id);
   if (!audio || cover === null || (cover && cover.trackId !== audio.trackId)) return { error: UPLOAD_AGAIN };
+
+  // An album's cover is uploaded under the album's id, so no new track has one. This too comes before anything
+  // that deletes: a refused request must not take the album's cover with it.
+  if (await prisma.album.findUnique({ where: { id: audio.trackId }, select: { id: true } })) {
+    return { error: UPLOAD_AGAIN };
+  }
 
   // This must come before anything that deletes: a saved track's files survive a second submit.
   const isSaved = () => prisma.track.findUnique({ where: { id: audio.trackId }, select: { id: true } });

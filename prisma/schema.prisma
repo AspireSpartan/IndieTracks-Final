@@ -30,6 +30,12 @@ enum TrackStatus {
   REMOVED
 }
 
+enum AlbumStatus {
+  DRAFT
+  PUBLISHED
+  REMOVED
+}
+
 // ---- Accounts. User, Session, Account and Verification follow Better Auth's core schema. ----
 
 model User {
@@ -47,6 +53,7 @@ model User {
   accounts        Account[]
   producerProfile ProducerProfile?
   tracks          Track[]
+  albums          Album[]
   playlists       Playlist[]
   favorites       Favorite[]
   auditLogs       AuditLog[]
@@ -143,10 +150,39 @@ model Track {
   playlistItems PlaylistItem[]
   favorites     Favorite[]
   plays         Play[]
+  albumItem     AlbumItem?
 
   @@index([status, createdAt])
   @@index([status, playCount])
   @@index([producerId])
+}
+
+model Album {
+  id         String      @id @default(cuid())
+  title      String
+  artist     String
+  /// The album's own cover: a path inside the storage folder or bucket, never a public URL.
+  coverPath  String?
+  status     AlbumStatus @default(DRAFT)
+  producerId String
+  producer   User        @relation(fields: [producerId], references: [id], onDelete: Cascade)
+  items      AlbumItem[]
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  @@index([status, createdAt])
+  @@index([producerId])
+}
+
+/// The track is the key, so it can be on one album only.
+model AlbumItem {
+  trackId  String @id
+  track    Track  @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  albumId  String
+  album    Album  @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  position Int
+
+  @@index([albumId, position])
 }
 
 model Playlist {

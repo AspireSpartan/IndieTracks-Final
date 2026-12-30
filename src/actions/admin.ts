@@ -73,3 +73,20 @@ export async function changeTrack(form: FormData) {
   ]);
   revalidatePath("/admin", "layout");
 }
+
+export async function moderateAlbum(form: FormData) {
+  const admin = await requireAdmin();
+  const { albumId, change } = z
+    .object({ albumId: id, change: z.enum(["remove", "restore"]) })
+    .parse(Object.fromEntries(form));
+
+  // Only a published album can be removed and only a removed one restored. Drafts stay with the producer.
+  const [allowedFrom, to] = change === "remove" ? (["PUBLISHED", "REMOVED"] as const) : (["REMOVED", "PUBLISHED"] as const);
+  await prisma.$transaction([
+    prisma.album.update({ where: { id: albumId, status: allowedFrom }, data: { status: to } }),
+    prisma.auditLog.create({
+      data: { actorId: admin.id, action: `album.${change}`, targetType: "Album", targetId: albumId },
+    }),
+  ]);
+  revalidatePath("/admin", "layout");
+}
