@@ -1,12 +1,12 @@
 import { inspect } from "node:util";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 // The real `auth`, with Better Auth's in-memory database and no email going out.
 type Row = Record<string, unknown>;
 
 const { env, db, later, sendAuthEmail } = vi.hoisted(() => ({
   env: { BETTER_AUTH_SECRET: "example-secret-for-tests-only-0000000000", BETTER_AUTH_URL: "" },
-  db: { user: [] as Row[], session: [] as Row[], account: [] as Row[], verification: [] as Row[] },
+  db: { user: [] as Row[], session: [] as Row[], account: [] as Row[], verification: [] as Row[], rateLimit: [] as Row[] },
   later: [] as (() => unknown)[],
   sendAuthEmail: vi.fn<(kind: "verify" | "reset", user: { id: string; email: string }, url: string) => Promise<void>>(),
 }));
@@ -69,11 +69,17 @@ afterEach(() => {
 
 const get = (url: string, cookie = "") => auth.handler(new Request(url, { headers: { cookie } }));
 
-const post = (path: string, body: object, cookie = "") =>
+// `address` is what the host would put in x-forwarded-for.
+const post = (path: string, body: object, cookie = "", address = "") =>
   auth.handler(
     new Request(`${env.BETTER_AUTH_URL}/api/auth${path}`, {
       method: "POST",
-      headers: { "content-type": "application/json", origin: env.BETTER_AUTH_URL, cookie },
+      headers: {
+        "content-type": "application/json",
+        origin: env.BETTER_AUTH_URL,
+        cookie,
+        ...(address && { "x-forwarded-for": address }),
+      },
       body: JSON.stringify(body),
     }),
   );
@@ -327,5 +333,96 @@ describe("when email cannot be delivered", () => {
 
     await runLater();
     expect(sendAuthEmail).not.toHaveBeenCalled();
+  });
+});
+
+const HOME = "192.0.2.10";
+const ELSEWHERE = "192.0.2.20";
+
+const signInFrom = (address: string, password = PASSWORD) => post("/sign-in/email", { email: EMAIL, password }, "", address);
+
+async function statuses(times: number, request: (turn: number) => Promise<Response>) {
+  const all = [];
+  for (let turn = 0; turn < times; turn++) all.push((await request(turn)).status);
+  return all;
+}
+
+describe("limiting requests in production", () => {
+  beforeEach(async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    await start();
+    // A stopped clock, so slow password hashing cannot end a window in the middle of a test.
+    vi.useFakeTimers({ toFake: ["Date"] });
+  });
+
+  afterEach(() => void vi.unstubAllEnvs());
+
+  it("refuses an address over the limit because of a count another server wrote", async () => {
+    await signUp();
+    db.rateLimit.push({ id: "other-server", key: `${HOME}|/sign-in/email`, count: 3, lastRequest: Date.now() });
+
+    const refused = await signInFrom(HOME);
+    expect(refused.headers.get("x-retry-after")).toBe("10");
+    expect(await answer(refused)).toEqual({ status: 429, body: { message: "Too many requests. Please try again later." } });
+    expect((await signInFrom(ELSEWHERE)).status).toBe(200);
+    const otherPath = await post("/sign-up/email", { name: "Vera", email: "vera@your-domain.example", password: PASSWORD }, "", HOME);
+    expect(otherPath.status).toBe(200);
+  });
+
+  it("allows three wrong passwords, then nothing until the wait is over", async () => {
+    await signUp();
+
+    expect(await statuses(4, () => signInFrom(HOME, NEW_PASSWORD))).toEqual([401, 401, 401, 429]);
+    expect(db.rateLimit.filter((row) => row.key === `${HOME}|/sign-in/email`)).toEqual([expect.objectContaining({ count: 3 })]);
+    expect((await signInFrom(HOME)).status).toBe(429);
+
+    vi.setSystemTime(Date.now() + 11_000);
+    expect((await signInFrom(HOME)).status).toBe(200);
+  });
+
+  it("limits sign-ups to three in 10 seconds", async () => {
+    const signUpFrom = (turn: number) =>
+      post("/sign-up/email", { name: "Ana", email: `ana${turn}@your-domain.example`, password: PASSWORD }, "", HOME);
+
+    expect(await statuses(4, signUpFrom)).toEqual([200, 200, 200, 429]);
+  });
+
+  it("limits reset link requests to three in 60 seconds", async () => {
+    // Without Resend settings production sends no email and answers 400. The limit counts first.
+    const askAgain = () => post("/request-password-reset", { email: EMAIL }, "", HOME);
+
+    expect(await statuses(3, askAgain)).toEqual([400, 400, 400]);
+    vi.setSystemTime(Date.now() + 59_000);
+    expect((await askAgain()).status).toBe(429);
+  });
+
+  it("stores no reset token when the emailed link is opened, and still counts the new password", async () => {
+    // Resend settings, so production sends the link. `sendAuthEmail` is mocked, so nothing leaves.
+    Object.assign(env, { RESEND_API_KEY: "example-key", EMAIL_FROM: "app@your-domain.example" });
+    onTestFinished(() => void Object.assign(env, { RESEND_API_KEY: undefined, EMAIL_FROM: undefined }));
+    await start();
+    await signUp();
+    await askForReset();
+    const link = new URL(lastLink());
+    const token = link.pathname.split("/").at(-1)!;
+
+    const opened = await get(link.href);
+    expect(opened.headers.get("location")).toContain(`/reset-password?token=${token}`);
+    // A changed link can miss the route and still be counted, because counting comes first.
+    await get(`${link.origin}${link.pathname}/${link.search}`);
+    await get(`${link.origin}${link.pathname.replace("/reset-password/", "/reset-password//")}${link.search}`);
+    expect(db.rateLimit.filter((row) => String(row.key).includes(token))).toEqual([]);
+
+    expect((await post("/reset-password", { token, newPassword: NEW_PASSWORD }, "", HOME)).status).toBe(200);
+    expect(db.rateLimit).toContainEqual(expect.objectContaining({ key: `${HOME}|/reset-password`, count: 1 }));
+  });
+});
+
+describe("limiting requests outside production", () => {
+  it("refuses nothing and writes no row", async () => {
+    await signUp();
+
+    expect(await statuses(5, () => signInFrom(HOME, NEW_PASSWORD))).toEqual([401, 401, 401, 401, 401]);
+    expect(db.rateLimit).toEqual([]);
   });
 });

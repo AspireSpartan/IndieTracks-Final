@@ -31,7 +31,7 @@ Keep the text after the `?` from the example file. If your password has special 
 npm run db:deploy:cloud
 ```
 
-This also adds the genre list. Run it again whenever an update adds a migration.
+This also adds the genre list. Run it again whenever an update adds a migration, before you deploy that version. Without the `RateLimit` table, every sign-in fails.
 
 ## 4. Create the storage bucket
 
@@ -50,6 +50,8 @@ Email carries the links that verify an address and reset a password. Without it,
 ## 6. Deploy
 
 On Vercel or another Node.js host, import the repository, then enter the values from `.env.cloud` in the host's environment settings. Set `BETTER_AUTH_URL` to your real address. Leave `DIRECT_URL` out, because only migrations need it.
+
+The sign-in limits use the visitor's address from the `x-forwarded-for` header. Your host must set this header itself, with only that address in it. If it passes on what the visitor sent, the limits can be dodged. If it lists several addresses, visitors share one count.
 
 ## 7. Make yourself an admin
 

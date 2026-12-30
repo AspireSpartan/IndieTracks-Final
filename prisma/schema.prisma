@@ -103,6 +103,14 @@ model Verification {
   @@index([identifier])
 }
 
+/// One row per network address and auth path, written by Better Auth to limit requests.
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+}
+
 /// Created when someone applies to be a producer. Uploading unlocks at APPROVED.
 model ProducerProfile {
   id         String         @id @default(cuid())

@@ -19,6 +19,15 @@ export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
   database: prismaAdapter(prisma, { provider: "postgresql" }),
+  // Counted in the database, so every server shares the limits and a restart keeps them.
+  // `enabled` repeats the default, so tests can switch the limits on.
+  rateLimit: {
+    enabled: process.env.NODE_ENV === "production",
+    storage: "database",
+    // A counted path is saved as the row's key, and the emailed reset link has its token in
+    // the path. So opening it is not counted; asking for it and using it still are.
+    customRules: { "/reset-password/*": false },
+  },
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 10,
