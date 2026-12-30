@@ -7,6 +7,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { MAX_ALBUM_TITLE, MAX_ALBUM_TRACKS, MAX_ALBUMS } from "@/lib/album-rules";
 import { prisma } from "@/lib/db";
 import { rowId } from "@/lib/library-rules";
+import { canUpload } from "@/lib/permissions";
 import { requireProducer } from "@/lib/session";
 import { deleteFile } from "@/lib/storage";
 
@@ -72,6 +73,12 @@ export async function changeAlbum(form: FormData): Promise<void> {
   const viewer = await requireProducer();
   const { albumId, change } = albumChange.parse(Object.fromEntries(form));
   const own = { id: albumId, producerId: viewer.id };
+
+  // Like a change that no longer applies: the draft stays a draft, and the refresh shows it.
+  if (change === "publish" && !canUpload(viewer)) {
+    refreshPages();
+    return;
+  }
 
   // Each change names the one status it starts from, so a removed album is never touched.
   // A change that no longer applies matches no row, and the refresh shows where the album is now.

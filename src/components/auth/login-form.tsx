@@ -47,6 +47,11 @@ export function LoginForm() {
               {error}
             </p>
           )}
+          <div className="-mt-2 text-right text-sm">
+            <Link href="/forgot-password" className="text-brand hover:underline">
+              Forgot your password?
+            </Link>
+          </div>
           <Button type="submit" disabled={busy}>
             {busy ? "Logging in..." : "Log in"}
           </Button>

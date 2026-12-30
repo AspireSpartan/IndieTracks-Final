@@ -13,6 +13,9 @@ const config: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
+      // The reset token is in the address, so no request from this page may carry it in a
+      // referrer. A meta tag comes too late for the first files. Listed last, so it wins.
+      { source: "/reset-password", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
     ];
   },
 };

@@ -1,5 +1,6 @@
 import { execFile, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -59,6 +60,26 @@ describe("the test-db wrapper", () => {
     envFile(good);
     const result = node(wrapper, ...command);
     expect([result.stdout, result.status]).toEqual(["ran", 7]);
+  });
+
+  // Next.js also reads .env, but leaves a variable that is already set, even an empty one.
+  it.each(["the shell", ".env.test.local"])("leaves no way to send real email, with settings from %s", (source) => {
+    const email = { RESEND_API_KEY: "re_example_key", EMAIL_FROM: "no-reply@your-domain.example" };
+    envFile(source === ".env.test.local" ? { ...good, ...email } : good);
+    writeFileSync(join(folder, ".env"), `RESEND_API_KEY="${email.RESEND_API_KEY}"\nEMAIL_FROM="${email.EMAIL_FROM}"\n`);
+    const next = JSON.stringify(createRequire(resolve("package.json")).resolve("next/package.json"));
+    const print = [
+      `require("node:module").createRequire(${next})("@next/env").loadEnvConfig(process.cwd(), true);`,
+      "process.stdout.write(JSON.stringify([process.env.RESEND_API_KEY, process.env.EMAIL_FROM]));",
+    ].join("");
+    const shell = source === "the shell" ? email : {};
+    const result = spawnSync(process.execPath, [wrapper, "-e", print], {
+      cwd: folder,
+      env: { ...bare, ...shell },
+      encoding: "utf8",
+    });
+    // Both must be set and empty: a missing variable would be filled from .env.
+    expect(result.stdout.trim().split("\n").at(-1)).toBe('["",""]');
   });
 
   it("starts nothing when the settings are refused", () => {

@@ -107,6 +107,15 @@ const HEADS = {
   html: Buffer.from("<!doctype html>"),
 };
 
+// An approved producer with a verified email, the viewer most of these tests sign in as.
+const PRODUCER = {
+  id: "me",
+  role: "PRODUCER",
+  status: "ACTIVE",
+  emailVerified: true,
+  producerProfile: { status: "APPROVED", artistName: "SOF-TEST Artist" },
+};
+
 let base: string;
 
 beforeEach(async () => {
@@ -114,7 +123,7 @@ beforeEach(async () => {
   env.STORAGE_DRIVER = "local";
   env.STORAGE_LOCAL_DIR = base;
   db.rows = [];
-  requireProducer.mockResolvedValue({ id: "me", producerProfile: { artistName: "SOF-TEST Artist" } });
+  requireProducer.mockResolvedValue(PRODUCER);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -205,6 +214,67 @@ describe("every track action", () => {
     expect(db.rows).toEqual([before]);
     expect(await exists(before.audioPath)).toBe(true);
     Object.values({ ...track, ...genre, transaction }).forEach((method) => expect(method).not.toHaveBeenCalled());
+  });
+});
+
+describe("a producer whose email is not verified", () => {
+  const VERIFY = { error: "Verify your email address first. Open Studio to get a new link." };
+  const change = (name: string) => changeMyTrack(form({ trackId: "track-1", change: name }));
+  const untouched = () =>
+    Object.values({ ...track, ...genre, transaction, findAlbum: album.findUnique }).forEach((method) =>
+      expect(method).not.toHaveBeenCalled(),
+    );
+
+  beforeEach(() => void requireProducer.mockResolvedValue({ ...PRODUCER, emailVerified: false }));
+
+  it.each([
+    ["audio", { kind: "audio", extension: "mp3", size: 1 }],
+    ["a cover", { kind: "cover", extension: "png", size: 1, trackId: "track-1" }],
+    ["a file that would be refused anyway", { kind: "audio", extension: "png", size: 0 }],
+  ] as const)("gets no address for %s", async (_name, input) => {
+    env.STORAGE_DRIVER = "supabase";
+    bucket.createSignedUploadUrl.mockResolvedValue({ data: { signedUrl: "http://signed.invalid" }, error: null });
+    expect(await startUpload(input)).toEqual(VERIFY);
+    expect(bucket.createSignedUploadUrl).not.toHaveBeenCalled();
+    untouched();
+  });
+
+  it.each([
+    ["a good upload", {}],
+    ["bad details", { title: "" }],
+  ])("saves no track from %s, and deletes no file", async (_name, wrong) => {
+    const audioPath = await store("audio");
+    const coverPath = await store("cover");
+    expect(await createTrack({ ...details, ...wrong, audioPath, coverPath })).toEqual(VERIFY);
+    expect(db.rows).toEqual([]);
+    expect([await exists(audioPath), await exists(coverPath)]).toEqual([true, true]);
+    untouched();
+  });
+
+  it("can't publish a draft, which only refreshes", async () => {
+    const before = await saved();
+    await change("publish");
+    expect(db.rows).toEqual([before]);
+    refreshed();
+  });
+
+  it("can still edit a track without a new cover", async () => {
+    const before = await saved({ status: "PUBLISHED" });
+    expect(await updateTrack({ ...details, trackId: "track-1", coverPath: before.coverPath })).toEqual({});
+    expect(db.rows[0]).toMatchObject({ title: "SOF-TEST Night", status: "PUBLISHED" });
+  });
+
+  it("can still move a published track to draft", async () => {
+    const before = await saved({ status: "PUBLISHED" });
+    await change("unpublish");
+    expect(db.rows).toEqual([{ ...before, status: "DRAFT", isFeatured: false }]);
+  });
+
+  it("can still delete a draft with its files", async () => {
+    const before = await saved();
+    await change("delete");
+    expect(db.rows).toEqual([]);
+    expect([await exists(before.audioPath), await exists(before.coverPath)]).toEqual([false, false]);
   });
 });
 
@@ -452,7 +522,7 @@ describe("createTrack", () => {
   });
 
   it("takes a producer id with capital letters, as sign-up makes them", async () => {
-    requireProducer.mockResolvedValue({ id: "AbC123xYz", producerProfile: { artistName: "SOF-TEST Artist" } });
+    requireProducer.mockResolvedValue({ ...PRODUCER, id: "AbC123xYz" });
     const audioPath = await store("audio", { owner: "AbC123xYz" });
     expect(await create({ audioPath })).toEqual({});
   });

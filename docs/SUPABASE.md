@@ -18,6 +18,8 @@ Copy `.env.cloud.example` to `.env.cloud`. Git ignores the copy.
 | `DIRECT_URL` | **Connect** button, session pooler (port 5432) |
 | `SUPABASE_URL` | Project API settings |
 | `SUPABASE_SECRET_KEY` | API keys, a secret key (starts with `sb_secret_`) |
+| `RESEND_API_KEY` | Resend, API Keys: a key that can only send (step 5) |
+| `EMAIL_FROM` | Your verified domain at Resend, for example `IndieTracks <no-reply@your-domain.example>` (step 5) |
 
 Keep the text after the `?` from the example file. If your password has special characters such as `@` or `#`, URL-encode them.
 
@@ -37,11 +39,19 @@ In **Storage**, create a bucket named `tracks` and keep it **private**. The app 
 
 The bucket also holds track covers. In the bucket settings, set the file size limit to 50 MB and the allowed types to `audio/mpeg, audio/wav, audio/flac, image/jpeg, image/png, image/webp`. Your Supabase plan's own upload limit must allow 50 MB as well; check it on the plan page, because the app does not set it.
 
-## 5. Deploy
+## 5. Set up email
+
+Email carries the links that verify an address and reset a password. Without it, nobody can verify an address, upload or reset a password.
+
+1. In Resend, add your domain, add the DNS records it shows, and wait until Resend marks the domain verified.
+2. Create an API key that can only send.
+3. Set `RESEND_API_KEY` and `EMAIL_FROM` in `.env.cloud` and in the host's environment settings. Set both or neither.
+
+## 6. Deploy
 
 On Vercel or another Node.js host, import the repository, then enter the values from `.env.cloud` in the host's environment settings. Set `BETTER_AUTH_URL` to your real address. Leave `DIRECT_URL` out, because only migrations need it.
 
-## 6. Make yourself an admin
+## 7. Make yourself an admin
 
 Register on the live site, then run:
 

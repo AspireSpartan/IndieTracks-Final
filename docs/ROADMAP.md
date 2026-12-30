@@ -6,7 +6,7 @@ The database tables for steps 1 to 3 already exist.
 2. **Library** (built): favorites, playlists and My library, with playlists shared by link. Bought tracks join My library in step 8.
 3. **Discovery** (built): genres, search, albums, top charts and trending.
 4. **Play counts** (built): a play counts once a listener has heard about 30 seconds of a public track, at most once per day per listener and track (the day runs midnight to midnight in Asia/Manila). Signed-out listeners count by a browser cookie. The Top 10 sorts by `playCount`, which real plays now fill in.
-5. **Email**: address verification and password reset. Better Auth supports both once you add an email provider.
+5. **Email** (built): address verification and password reset through Better Auth, sent by Resend. Real sending waits for a domain; until then the links print in the terminal that runs `npm run dev`.
 6. **Shared rate limits**: sign-in limits are kept in memory. Move them to the database before running more than one server.
 7. **Artist profiles**: location, roles and social links, as in the original admin form.
 8. **Buying tracks**: the original player showed a price and cart. Decide on payments and licensing first.

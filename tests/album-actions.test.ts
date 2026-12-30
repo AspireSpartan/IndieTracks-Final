@@ -83,10 +83,19 @@ const snapshot = () =>
   });
 const failed = (code: string) => new Prisma.PrismaClientKnownRequestError("SOF-TEST", { code, clientVersion: "7" });
 
+// An approved producer with a verified email, the viewer most of these tests sign in as.
+const PRODUCER = {
+  id: "me",
+  role: "PRODUCER",
+  status: "ACTIVE",
+  emailVerified: true,
+  producerProfile: { status: "APPROVED", artistName: "DJ Me" },
+};
+
 beforeEach(() => {
   vi.resetAllMocks();
   log.length = 0;
-  requireProducer.mockResolvedValue({ id: "me", producerProfile: { artistName: "DJ Me" } });
+  requireProducer.mockResolvedValue(PRODUCER);
   redirect.mockImplementation((path: string) => {
     log.push(`redirect ${path}`);
     throw new Error("NEXT_REDIRECT");
@@ -253,6 +262,39 @@ describe("not an approved producer", () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(log).toEqual([]);
     expect(snapshot()).toEqual(before);
+  });
+});
+
+describe("a producer whose email is not verified", () => {
+  beforeEach(() => void requireProducer.mockResolvedValue({ ...PRODUCER, emailVerified: false }));
+
+  it("can't publish an album, which only refreshes", async () => {
+    const before = snapshot();
+    await change("publish");
+    expect(snapshot()).toEqual(before);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    refreshed();
+  });
+
+  it("can still move an album to draft", async () => {
+    await change("unpublish", "live");
+    expect(album("live")?.status).toBe("DRAFT");
+  });
+
+  it("can still delete a draft", async () => {
+    await deleted();
+    expect(album("mine")).toBeUndefined();
+  });
+
+  it("can still make, rename and fill a draft", async () => {
+    const made = await createAlbum({ title: "New" });
+    expect(album(made.id!)).toMatchObject({ title: "New", status: "DRAFT" });
+    expect(await renameAlbum({ albumId: "mine", title: "Renamed" })).toEqual({});
+    await onTrack("add", "e");
+    await onTrack("up", "e");
+
+    expect(album("mine")?.title).toBe("Renamed");
+    expect(order()).toEqual(["a", "e", "b"]);
   });
 });
 

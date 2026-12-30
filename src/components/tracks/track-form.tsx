@@ -51,7 +51,16 @@ export function checkDetails(details: { title: string; label: string; bpm: strin
   return undefined;
 }
 
-export function TrackForm({ genres, track }: { genres: { id: string; name: string }[]; track?: TrackRecord }) {
+/** `canUpload` is false for a producer without a verified email: the cover input is replaced by a note (the server refuses it too). */
+export function TrackForm({
+  genres,
+  track,
+  canUpload = true,
+}: {
+  genres: { id: string; name: string }[];
+  track?: TrackRecord;
+  canUpload?: boolean;
+}) {
   const router = useRouter();
   // Files already sent to storage. A retry reuses them, so a second try does not upload the same file again.
   const sent = useRef<{ audio?: SentAudio; cover?: SentCover }>({});
@@ -87,7 +96,7 @@ export function TrackForm({ genres, track }: { genres: { id: string; name: strin
       genreIds: form.getAll("genreIds").map(String),
     };
     const audioFile = track ? null : pickedFile(form, "audio");
-    const coverFile = pickedFile(form, "cover");
+    const coverFile = canUpload ? pickedFile(form, "cover") : null;
     const problem =
       checkDetails(details) ??
       (!track && !audioFile ? "Choose an MP3, WAV or FLAC file of up to 50 MB." : undefined) ??
@@ -133,8 +142,8 @@ export function TrackForm({ genres, track }: { genres: { id: string; name: strin
       if (result.error === ALREADY_SAVED) {
         router.push("/studio");
       } else if (result.error) {
-        // After a check failure the files are still stored, so they are kept. Any other refusal forgets them: the server
-        // deleted them, except that a refused edit (track removed or not yours) can leave the new cover in storage (D-009).
+        // After a check failure the files are still stored, so they are kept. Any other refusal forgets them. A refused edit
+        // (track removed or not yours) can still leave the new cover file in storage (D-009).
         if (result.error !== CHECK_FAILED) sent.current = {};
         setError(result.error);
       } else {
@@ -183,13 +192,17 @@ export function TrackForm({ genres, track }: { genres: { id: string; name: strin
           hint="MP3, WAV or FLAC, up to 50 MB."
         />
       )}
-      <Field
-        label="Cover (optional)"
-        name="cover"
-        type="file"
-        accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-        hint={track ? "JPG, PNG or WebP, up to 5 MB. Leave it empty to keep the current cover." : "JPG, PNG or WebP, up to 5 MB. Without one, a generated cover is shown."}
-      />
+      {canUpload ? (
+        <Field
+          label="Cover (optional)"
+          name="cover"
+          type="file"
+          accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+          hint={track ? "JPG, PNG or WebP, up to 5 MB. Leave it empty to keep the current cover." : "JPG, PNG or WebP, up to 5 MB. Without one, a generated cover is shown."}
+        />
+      ) : (
+        <p className="text-sm text-dim">Verify your email to change the cover. The current cover stays.</p>
+      )}
       {progress && (
         <p role="status" className="text-sm text-dim">
           {progress}

@@ -65,6 +65,15 @@ const CANT_EDIT = { error: "This album can't be edited." };
 const UPLOAD_AGAIN = { error: "Upload the file again." };
 const BAD_COVER = { error: "Choose a JPG, PNG or WebP image of up to 5 MB." };
 
+// An approved producer with a verified email, the viewer most of these tests sign in as.
+const PRODUCER = {
+  id: "me",
+  role: "PRODUCER",
+  status: "ACTIVE",
+  emailVerified: true,
+  producerProfile: { status: "APPROVED", artistName: "SOF-TEST Artist" },
+};
+
 let base: string;
 
 const exists = (path: string) => readFile(join(base, path)).then(() => true, () => false);
@@ -110,7 +119,7 @@ beforeEach(async () => {
   log.length = 0;
   hooks.before = async () => {};
   hooks.commit = async () => {};
-  requireProducer.mockResolvedValue({ id: "me", producerProfile: { artistName: "SOF-TEST Artist" } });
+  requireProducer.mockResolvedValue(PRODUCER);
   getViewer.mockResolvedValue(null);
   redirect.mockImplementation(() => {
     throw new Error("NEXT_REDIRECT");
@@ -387,6 +396,16 @@ describe("setAlbumCover", () => {
 });
 
 describe("removeAlbumCover", () => {
+  it("still works for a producer whose email is not verified", async () => {
+    requireProducer.mockResolvedValue({ ...PRODUCER, emailVerified: false });
+    const cover = coverOf("mine");
+
+    await remove("mine");
+
+    expect(row("mine").coverPath).toBeNull();
+    expect(await exists(cover)).toBe(false);
+  });
+
   it.each(["mine", "live"])("removes the cover and its file (%s)", async (id) => {
     const old = coverOf(id);
 

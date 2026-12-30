@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
+import { canUpload, VERIFY_FIRST } from "@/lib/permissions";
 import { requireProducer } from "@/lib/session";
 import { createUploadUrl, deleteFile } from "@/lib/storage";
 import { type FileKind, RULES, uploadPath } from "@/lib/upload-rules";
@@ -90,6 +91,7 @@ export async function startUpload(input: {
   trackId?: string;
 }): Promise<{ error: string } | { trackId: string; path: string; url: string }> {
   const viewer = await requireProducer();
+  if (!canUpload(viewer)) return { error: VERIFY_FIRST };
   const parsed = uploadRequest.safeParse(input);
   if (!parsed.success) return { error: "That file can't be uploaded." };
   const { kind, extension, size } = parsed.data;
@@ -114,6 +116,8 @@ export async function createTrack(
   input: TrackDetails & { audioPath: string; coverPath?: string },
 ): Promise<{ error?: string }> {
   const viewer = await requireProducer();
+  // Before anything that deletes: a refused request leaves the uploaded files alone.
+  if (!canUpload(viewer)) return { error: VERIFY_FIRST };
   const paths = z.object({ audioPath: z.string(), coverPath: z.string().optional() }).safeParse(input);
   if (!paths.success) return { error: UPLOAD_AGAIN };
   const { audioPath, coverPath } = paths.data;
@@ -235,6 +239,12 @@ export async function changeMyTrack(form: FormData): Promise<void> {
     .object({ trackId: id, change: z.enum(["publish", "unpublish", "delete"]) })
     .parse(Object.fromEntries(form));
   const own = { id: trackId, producerId: viewer.id };
+
+  // Like a change that no longer applies: the draft stays a draft, and the refresh shows it.
+  if (change === "publish" && !canUpload(viewer)) {
+    refreshPages();
+    return;
+  }
 
   // Each change names the one status it starts from, so a removed track is never touched.
   // A change that no longer applies matches no row, and the refresh shows where the track is now.

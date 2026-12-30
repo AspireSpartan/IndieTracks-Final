@@ -11,9 +11,14 @@ const schema = z
     SUPABASE_URL: z.string().optional(),
     SUPABASE_SECRET_KEY: z.string().optional(),
     SUPABASE_BUCKET: z.string().default("tracks"),
+    RESEND_API_KEY: z.string().optional(),
+    EMAIL_FROM: z.string().optional(),
   })
   .refine((e) => e.STORAGE_DRIVER !== "supabase" || (e.SUPABASE_URL && e.SUPABASE_SECRET_KEY), {
     message: "STORAGE_DRIVER=supabase needs SUPABASE_URL and SUPABASE_SECRET_KEY",
+  })
+  .refine((e) => Boolean(e.RESEND_API_KEY) === Boolean(e.EMAIL_FROM), {
+    message: "Sending email needs both RESEND_API_KEY and EMAIL_FROM",
   });
 
 const parsed = schema.safeParse(process.env);

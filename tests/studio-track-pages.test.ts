@@ -8,7 +8,7 @@ const { requireProducer, findFirst, genreFindMany, formTrack } = vi.hoisted(() =
   requireProducer: vi.fn(),
   findFirst: vi.fn(),
   genreFindMany: vi.fn(),
-  formTrack: { track: undefined as unknown, genres: undefined as unknown },
+  formTrack: { track: undefined as unknown, genres: undefined as unknown, canUpload: undefined as boolean | undefined },
 }));
 const genres = [
   { id: "g-techno", name: "Techno" },
@@ -21,22 +21,33 @@ vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("NEXT_NOT_FOUND");
   },
+  redirect: (path: string) => {
+    throw new Error(`NEXT_REDIRECT:${path}`);
+  },
 }));
 vi.mock("@/components/tracks/track-form", () => ({
-  TrackForm: ({ track, genres }: { track?: unknown; genres?: unknown }) => {
+  TrackForm: ({ track, genres, canUpload }: { track?: unknown; genres?: unknown; canUpload?: boolean }) => {
     formTrack.track = track;
     formTrack.genres = genres;
+    formTrack.canUpload = canUpload;
     return "FORM";
   },
 }));
 
-const viewer = { id: "me", role: "PRODUCER", status: "ACTIVE", producerProfile: { status: "APPROVED", artistName: "SOF-TEST Artist" } };
+const viewer = { id: "me", role: "PRODUCER", status: "ACTIVE", emailVerified: true, producerProfile: { status: "APPROVED", artistName: "SOF-TEST Artist" } };
 const params = (id: string) => Promise.resolve({ id });
 
 describe("UploadPage", () => {
   beforeEach(() => {
     requireProducer.mockResolvedValue(viewer);
     genreFindMany.mockReset().mockResolvedValue(genres);
+  });
+
+  it("sends a producer without a verified email back to Studio, before any form", async () => {
+    requireProducer.mockResolvedValue({ ...viewer, emailVerified: false });
+    await expect(UploadPage()).rejects.toThrow("NEXT_REDIRECT:/studio");
+    expect(requireProducer).toHaveBeenCalledOnce();
+    expect(genreFindMany).not.toHaveBeenCalled();
   });
 
   it("checks the producer and shows the heading, the draft note and a way back", async () => {
@@ -95,6 +106,19 @@ describe("EditTrackPage", () => {
       genreIds: ["g-techno"],
     });
     expect(formTrack.genres).toEqual(genres);
+  });
+
+  it("tells the form the producer can upload a cover when the email is verified", async () => {
+    findFirst.mockResolvedValue({ id: "t1", title: "SOF-TEST Song", label: null, bpm: null, musicalKey: null, isExclusive: false, genres: [] });
+    renderToStaticMarkup(await EditTrackPage({ params: params("t1") }));
+    expect(formTrack.canUpload).toBe(true);
+  });
+
+  it("tells the form an unverified producer cannot upload a cover", async () => {
+    requireProducer.mockResolvedValue({ ...viewer, emailVerified: false });
+    findFirst.mockResolvedValue({ id: "t1", title: "SOF-TEST Song", label: null, bpm: null, musicalKey: null, isExclusive: false, genres: [] });
+    renderToStaticMarkup(await EditTrackPage({ params: params("t1") }));
+    expect(formTrack.canUpload).toBe(false);
   });
 });
 

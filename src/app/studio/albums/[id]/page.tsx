@@ -13,6 +13,7 @@ import { Status } from "@/components/ui/table";
 import { MAX_ALBUM_TRACKS } from "@/lib/album-rules";
 import { albumCover } from "@/lib/cover-url";
 import { prisma } from "@/lib/db";
+import { canUpload } from "@/lib/permissions";
 import { requireProducer } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Edit album" };
@@ -41,6 +42,7 @@ export default async function EditAlbumPage({ params }: { params: Promise<{ id: 
   const publishedTracks = tracks.filter((track) => track.status === "PUBLISHED");
   const hasPublished = publishedTracks.length > 0;
   const full = tracks.length >= MAX_ALBUM_TRACKS;
+  const verified = canUpload(viewer);
 
   return (
     <div className="space-y-6">
@@ -63,7 +65,11 @@ export default async function EditAlbumPage({ params }: { params: Promise<{ id: 
         <div className="flex flex-wrap items-start gap-6">
           <Cover id={album.id} src={albumCover(album, publishedTracks)} className="size-40 shrink-0 rounded" />
           <div className="grid max-w-sm gap-4">
-            <AlbumCoverForm albumId={album.id} hasCover={album.coverPath !== null} />
+            {verified ? (
+              <AlbumCoverForm albumId={album.id} hasCover={album.coverPath !== null} />
+            ) : (
+              <p className="text-dim">Verify your email to publish</p>
+            )}
             {album.coverPath && (
               <div>
                 <ActionButton
@@ -159,7 +165,9 @@ export default async function EditAlbumPage({ params }: { params: Promise<{ id: 
         <h2 className="text-lg font-semibold text-white">Publish</h2>
         {album.status === "DRAFT" && (
           <div className="flex flex-wrap items-center gap-3">
-            {hasPublished ? (
+            {hasPublished && !verified ? (
+              <p className="text-dim">Verify your email to publish</p>
+            ) : hasPublished ? (
               <ActionButton action={changeAlbum} values={{ albumId: album.id, change: "publish" }}>
                 Publish
               </ActionButton>

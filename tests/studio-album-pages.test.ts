@@ -37,7 +37,7 @@ vi.mock("@/components/albums/album-title-form", () => ({
   },
 }));
 
-const viewer = { id: "me", role: "PRODUCER", status: "ACTIVE", producerProfile: { status: "APPROVED", artistName: "SOF-TEST Artist" } };
+const viewer = { id: "me", role: "PRODUCER", status: "ACTIVE", emailVerified: true, producerProfile: { status: "APPROVED", artistName: "SOF-TEST Artist" } };
 const params = (id: string) => Promise.resolve({ id });
 const item = (trackId: string, title: string, status: string, position: number) => ({
   position,
@@ -251,6 +251,24 @@ describe("EditAlbumPage cover", () => {
     status: "DRAFT",
     coverPath,
     items,
+  });
+
+  it("without a verified email, puts the verify text in place of Publish and hides the cover form", async () => {
+    requireProducer.mockResolvedValue({ ...viewer, emailVerified: false });
+    albumFindFirst.mockResolvedValue(withItems(null, [tile("t1", "A", "PUBLISHED", 1, null)]));
+    const html = renderToStaticMarkup(await EditAlbumPage({ params: params("a1") }));
+    expect(html).toContain("Verify your email to publish");
+    expect(html).not.toContain(">Publish</button>");
+    expect(html).not.toContain("COVER_FORM");
+    expect(html).toContain(">Delete</button>");
+  });
+
+  it("without a verified email, still offers Move to draft on a published album", async () => {
+    requireProducer.mockResolvedValue({ ...viewer, emailVerified: false });
+    albumFindFirst.mockResolvedValue({ ...withItems(null, [tile("t1", "A", "PUBLISHED", 1, null)]), status: "PUBLISHED" });
+    const html = renderToStaticMarkup(await EditAlbumPage({ params: params("a1") }));
+    expect(html).toContain(">Move to draft</button>");
+    expect(html).not.toContain(">Publish</button>");
   });
 
   it("shows the album's own upload, gives the form the album id, and offers to remove the upload", async () => {

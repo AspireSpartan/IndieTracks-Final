@@ -40,6 +40,9 @@ function run(args) {
   }
   const reason = checkTestEnv(process.env);
   if (reason) fail(`Refused: ${reason}`);
+  // A test run sends no real email. Next.js reads .env too, but keeps a variable that is already set, even an empty one.
+  process.env.RESEND_API_KEY = "";
+  process.env.EMAIL_FROM = "";
   process.exit(spawnSync(process.execPath, args, { stdio: "inherit" }).status ?? 1);
 }
 

@@ -249,6 +249,7 @@ describe("PUT /api/uploads/[...path]", () => {
     id,
     role,
     status: "ACTIVE",
+    emailVerified: true,
     producerProfile: profile && { status: profile },
   });
   const send = (path: string, content?: string | Uint8Array<ArrayBuffer>) =>
@@ -282,9 +283,20 @@ describe("PUT /api/uploads/[...path]", () => {
     ["a revoked producer", viewer("PRODUCER", "REVOKED")],
     ["a pending producer", viewer("PRODUCER", "PENDING")],
     ["another producer", viewer("PRODUCER", "APPROVED", "someone-else")],
+    ["a listener whose email is not verified", { ...viewer("LISTENER", null), emailVerified: false }],
   ])("answers 403 to %s and saves nothing", async (_name, who) => {
     getViewer.mockResolvedValue(who);
-    expect((await send(PATH, "ID3")).status).toBe(403);
+    const response = await send(PATH, "ID3");
+    expect(response.status).toBe(403);
+    expect(await response.text()).toBe("You can't upload files");
+    await nothingSaved();
+  });
+
+  it("tells a producer whose email is not verified to verify it, and saves nothing", async () => {
+    getViewer.mockResolvedValue({ ...viewer(), emailVerified: false });
+    const response = await send(PATH, "ID3");
+    expect(response.status).toBe(403);
+    expect(await response.text()).toBe("Verify your email address first. Open Studio to get a new link.");
     await nothingSaved();
   });
 

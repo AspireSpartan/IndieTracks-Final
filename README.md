@@ -53,6 +53,8 @@ To make yourself an admin, register on the site and then run:
 npm run admin:promote -- you@example.com
 ```
 
+While `RESEND_API_KEY` and `EMAIL_FROM` are empty, email links print in the terminal that runs `npm run dev`: copy the link from there to verify an address or reset a password. Uploading and publishing need a verified address, also for accounts made before this update: sign in, open Studio and choose "Send a new link".
+
 For the cloud, follow [docs/SUPABASE.md](docs/SUPABASE.md).
 
 ## Commands
@@ -74,6 +76,7 @@ prisma/              database schema, migrations, demo seed
 scripts/             setup, secret scanner, admin promotion
 src/actions/         server actions (every one checks permissions)
 src/app/(auth)/      login and register
+src/app/(account)/   pages an email leads to: forgot and reset password, verify email
 src/app/(listener)/  what fans see, with the player
 src/app/studio/      producer area
 src/app/admin/       admin area

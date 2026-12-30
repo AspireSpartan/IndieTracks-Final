@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { TrackForm } from "@/components/tracks/track-form";
 import { prisma } from "@/lib/db";
 import { getGenres } from "@/lib/genres";
+import { canUpload } from "@/lib/permissions";
 import { requireProducer } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Edit track" };
@@ -28,6 +29,7 @@ export default async function EditTrackPage({ params }: { params: Promise<{ id: 
         <h1 className="text-2xl font-bold text-white">Edit track</h1>
         <TrackForm
           genres={genres}
+          canUpload={canUpload(viewer)}
           track={{
             id: track.id,
             title: track.title,

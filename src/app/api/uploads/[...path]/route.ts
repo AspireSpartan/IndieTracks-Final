@@ -1,5 +1,5 @@
 import { env } from "@/lib/env";
-import { canPublish } from "@/lib/permissions";
+import { canPublish, canUpload, VERIFY_FIRST } from "@/lib/permissions";
 import { getViewer } from "@/lib/session";
 import { saveLocalUpload } from "@/lib/storage";
 import { parseUploadPath, RULES } from "@/lib/upload-rules";
@@ -11,7 +11,7 @@ export async function PUT(request: Request, { params }: RouteContext<"/api/uploa
   if (env.STORAGE_DRIVER !== "local") return reply("Not found", 404);
   const viewer = await getViewer();
   if (!viewer) return reply("Sign in to upload files", 401);
-  if (!canPublish(viewer)) return reply("You can't upload files", 403);
+  if (!canUpload(viewer)) return reply(canPublish(viewer) ? VERIFY_FIRST : "You can't upload files", 403);
 
   const path = (await params).path.join("/");
   const upload = parseUploadPath(path);

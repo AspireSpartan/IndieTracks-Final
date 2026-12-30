@@ -6,7 +6,7 @@ import { ActionButton } from "@/components/ui/action-button";
 import { Button } from "@/components/ui/button";
 import { DataTable, Status } from "@/components/ui/table";
 import { prisma } from "@/lib/db";
-import { canPublish, isAdmin } from "@/lib/permissions";
+import { canPublish, canUpload, isAdmin } from "@/lib/permissions";
 import { requireViewer } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Studio" };
@@ -42,12 +42,15 @@ export default async function StudioPage() {
     );
   }
 
+  const verified = canUpload(viewer);
   return (
     <div className="space-y-6">
-      <Button asChild>
-        <Link href="/studio/upload">Upload a track</Link>
-      </Button>
-      <TrackTable tracks={await findTracks(viewer.id)} manage />
+      {verified && (
+        <Button asChild>
+          <Link href="/studio/upload">Upload a track</Link>
+        </Button>
+      )}
+      <TrackTable tracks={await findTracks(viewer.id)} manage verified={verified} />
     </div>
   );
 }
@@ -60,7 +63,17 @@ function findTracks(producerId: string) {
   });
 }
 
-function TrackTable({ tracks, heading, manage }: { tracks: Awaited<ReturnType<typeof findTracks>>; heading?: "h2"; manage?: boolean }) {
+function TrackTable({
+  tracks,
+  heading,
+  manage,
+  verified,
+}: {
+  tracks: Awaited<ReturnType<typeof findTracks>>;
+  heading?: "h2";
+  manage?: boolean;
+  verified?: boolean;
+}) {
   const columns = ["Title", "Status", "Plays", "Added", ...(manage ? ["Actions"] : [])];
   return (
     <DataTable title="My tracks" heading={heading} columns={columns} empty="You have no tracks yet.">
@@ -70,7 +83,7 @@ function TrackTable({ tracks, heading, manage }: { tracks: Awaited<ReturnType<ty
           <td><Status value={track.status} /></td>
           <td>{track.playCount.toLocaleString("en")}</td>
           <td>{track.createdAt.toLocaleDateString("en")}</td>
-          {manage && <td><TrackActions track={track} /></td>}
+          {manage && <td><TrackActions track={track} verified={verified} /></td>}
         </tr>
       ))}
     </DataTable>
@@ -78,7 +91,13 @@ function TrackTable({ tracks, heading, manage }: { tracks: Awaited<ReturnType<ty
 }
 
 /** What a producer can do with one of their own tracks, by its status. The server checks the same rules. */
-function TrackActions({ track }: { track: { id: string; title: string; status: string; _count: { genres: number } } }) {
+function TrackActions({
+  track,
+  verified,
+}: {
+  track: { id: string; title: string; status: string; _count: { genres: number } };
+  verified?: boolean;
+}) {
   if (track.status === "REMOVED") return <span className="text-dim">Removed by an admin</span>;
   const hasGenre = track._count.genres > 0;
   return (
@@ -86,11 +105,12 @@ function TrackActions({ track }: { track: { id: string; title: string; status: s
       <Button asChild size="sm" variant="secondary">
         <Link href={`/studio/tracks/${track.id}`} aria-label={`Edit ${track.title}`}>Edit</Link>
       </Button>
-      {track.status === "DRAFT" && hasGenre && (
+      {track.status === "DRAFT" && hasGenre && verified && (
         <ActionButton action={changeMyTrack} values={{ trackId: track.id, change: "publish" }}>
           Publish
         </ActionButton>
       )}
+      {track.status === "DRAFT" && hasGenre && !verified && <span className="text-dim">Verify your email to publish</span>}
       {track.status === "DRAFT" && !hasGenre && <span className="text-dim">Add a genre to publish</span>}
       {track.status === "PUBLISHED" && (
         <ActionButton action={changeMyTrack} values={{ trackId: track.id, change: "unpublish" }}>

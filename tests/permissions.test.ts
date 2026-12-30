@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { canApplyAsProducer, canManage, canPublish, isAdmin, type Viewer } from "@/lib/permissions";
+import { canApplyAsProducer, canManage, canPublish, canUpload, isAdmin, type Viewer } from "@/lib/permissions";
 
 const viewer = (changes: Partial<Viewer> = {}): Viewer => ({
   id: "me",
   role: "LISTENER",
   status: "ACTIVE",
+  emailVerified: true,
   producerProfile: null,
   ...changes,
 });
@@ -30,6 +31,24 @@ describe("canPublish", () => {
 
   it("refuses every admin, even one with an approved profile", () => {
     expect(canPublish(viewer({ role: "ADMIN", producerProfile: { status: "APPROVED" } }))).toBe(false);
+  });
+});
+
+describe("canUpload", () => {
+  const producer = (changes: Partial<Viewer> = {}) =>
+    viewer({ role: "PRODUCER", producerProfile: { status: "APPROVED" }, ...changes });
+
+  it("is canPublish plus a verified email", () => {
+    expect(canUpload(producer())).toBe(true);
+    expect(canUpload(producer({ emailVerified: false }))).toBe(false);
+  });
+
+  it("refuses whoever may not publish, verified or not", () => {
+    expect(canUpload(producer({ producerProfile: { status: "PENDING" } }))).toBe(false);
+    expect(canUpload(producer({ status: "SUSPENDED" }))).toBe(false);
+    expect(canUpload(viewer())).toBe(false);
+    expect(canUpload(viewer({ role: "ADMIN", producerProfile: { status: "APPROVED" } }))).toBe(false);
+    expect(canUpload(null)).toBe(false);
   });
 });
 

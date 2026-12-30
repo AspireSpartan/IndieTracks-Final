@@ -1,10 +1,17 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import type { ReactElement } from "react";
+import { createElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import StudioLayout from "@/app/studio/layout";
 import StudioPage from "@/app/studio/page";
 import { ActionButton } from "@/components/ui/action-button";
 
-const { requireViewer, findMany } = vi.hoisted(() => ({ requireViewer: vi.fn(), findMany: vi.fn() }));
+const { requireViewer, findMany, emailDelivery } = vi.hoisted(() => ({ requireViewer: vi.fn(), findMany: vi.fn(), emailDelivery: vi.fn(() => "resend") }));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/email", () => ({ emailDelivery }));
+vi.mock("@/lib/auth-client", () => ({ authClient: { sendVerificationEmail: vi.fn() } }));
+vi.mock("@/components/shell/dashboard-shell", () => ({
+  DashboardShell: ({ children }: { children: ReactNode }) => createElement("main", null, children),
+}));
 vi.mock("@/lib/session", () => ({ requireViewer }));
 vi.mock("@/lib/db", () => ({ prisma: { track: { findMany } } }));
 vi.mock("@/components/auth/producer-application", () => ({ ProducerApplication: () => "APPLY-FORM" }));
@@ -15,9 +22,9 @@ const draft = { ...track, id: "d1", title: "SOF-TEST Draft", status: "DRAFT" };
 const removed = { ...track, id: "r1", title: "SOF-TEST Removed", status: "REMOVED" };
 const draftNoGenre = { ...draft, id: "d2", title: "SOF-TEST No Genre", _count: { genres: 0 } };
 
-async function render(role: string, profileStatus: string | null = null) {
+async function render(role: string, profileStatus: string | null = null, emailVerified = true) {
   const producerProfile = profileStatus && { status: profileStatus, artistName: "SOF-TEST Artist" };
-  requireViewer.mockResolvedValue({ id: "me", role, status: "ACTIVE", producerProfile });
+  requireViewer.mockResolvedValue({ id: "me", role, status: "ACTIVE", emailVerified, producerProfile });
   return renderToStaticMarkup(await StudioPage());
 }
 
@@ -64,6 +71,41 @@ describe("StudioPage", () => {
     expect(html).not.toContain("separate account");
     expect(headings(html)).toBe(1);
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { producerId: "me" } }));
+  });
+});
+
+describe("StudioPage without a verified email", () => {
+  beforeEach(() => void findMany.mockReset().mockResolvedValue([]));
+
+  it("hides the upload link, also with no tracks", async () => {
+    const html = await render("PRODUCER", "APPROVED", false);
+    expect(html).not.toContain('href="/studio/upload"');
+    expect(html).not.toContain("Upload a track");
+    expect(html).toContain("You have no tracks yet.");
+  });
+
+  it("puts the verify text in place of a draft's Publish button, and keeps Edit and Delete", async () => {
+    findMany.mockResolvedValue([draft]);
+    const html = await render("PRODUCER", "APPROVED", false);
+    expect(html).toContain("Verify your email to publish");
+    expect(html).not.toContain(">Publish</button>");
+    expect(html).toContain('href="/studio/tracks/d1"');
+    expect(html).toContain(">Delete</button>");
+  });
+
+  it("keeps Move to draft on a published track", async () => {
+    findMany.mockResolvedValue([track]);
+    const html = await render("PRODUCER", "APPROVED", false);
+    expect(html).toContain(">Move to draft</button>");
+    expect(html).not.toContain("Verify your email to publish");
+  });
+
+  it("keeps the upload link and Publish once the email is verified", async () => {
+    findMany.mockResolvedValue([draft]);
+    const html = await render("PRODUCER", "APPROVED", true);
+    expect(html).toContain('href="/studio/upload"');
+    expect(html).toContain(">Publish</button>");
+    expect(html).not.toContain("Verify your email to publish");
   });
 });
 
@@ -120,6 +162,38 @@ describe("StudioPage track actions", () => {
     expect(html).not.toContain("/studio/tracks/");
     expect(html).not.toContain("<button");
     expect(html).not.toContain("Actions");
+  });
+});
+
+describe("StudioLayout verify notice", () => {
+  const NOTICE = "Verify your email address";
+  const layout = async (role: string, emailVerified: boolean) => {
+    requireViewer.mockResolvedValue({ id: "me", email: "ana@example.com", role, status: "ACTIVE", emailVerified, producerProfile: null });
+    return renderToStaticMarkup(await StudioLayout({ children: "STUDIO-CHILD" }));
+  };
+
+  beforeEach(() => emailDelivery.mockReturnValue("resend"));
+
+  it("shows the notice to an unverified producer, above the page", async () => {
+    const html = await layout("PRODUCER", false);
+    expect(html).toContain(NOTICE);
+    expect(html.indexOf(NOTICE)).toBeLessThan(html.indexOf("STUDIO-CHILD"));
+  });
+
+  it("shows the notice to an unverified listener", async () => {
+    expect(await layout("LISTENER", false)).toContain(NOTICE);
+  });
+
+  it("does not show the notice to a verified producer", async () => {
+    const html = await layout("PRODUCER", true);
+    expect(html).not.toContain(NOTICE);
+    expect(html).toContain("STUDIO-CHILD");
+  });
+
+  it("does not show the notice to an unverified admin, who is not asked to verify", async () => {
+    const html = await layout("ADMIN", false);
+    expect(html).not.toContain(NOTICE);
+    expect(html).toContain("STUDIO-CHILD");
   });
 });
 

@@ -29,6 +29,7 @@ export function RegisterForm() {
       name: String(form.get("name")),
       email: String(form.get("email")),
       password: String(form.get("password")),
+      callbackURL: "/verify-email",
     });
     if (error) {
       setError(error.message || "Could not create the account. Try again.");

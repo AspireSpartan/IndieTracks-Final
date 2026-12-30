@@ -20,10 +20,11 @@ if (!password) {
 }
 
 const ACCOUNTS = [
-  { id: "sof-listener", email: "sof-listener@example.invalid", name: "SOF-TEST Listener", role: "LISTENER" },
-  { id: "sof-producer", email: "sof-producer@example.invalid", name: "SOF-TEST Producer", role: "PRODUCER" },
+  // The listener stands for an account with an unverified email; the producer and the admin have verified ones.
+  { id: "sof-listener", email: "sof-listener@example.invalid", name: "SOF-TEST Listener", role: "LISTENER", emailVerified: false },
+  { id: "sof-producer", email: "sof-producer@example.invalid", name: "SOF-TEST Producer", role: "PRODUCER", emailVerified: true },
   // No role here: only scripts/promote-admin.ts makes an admin.
-  { id: "sof-admin", email: "sof-admin@example.invalid", name: "SOF-TEST Admin" },
+  { id: "sof-admin", email: "sof-admin@example.invalid", name: "SOF-TEST Admin", emailVerified: true },
 ] as const;
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });

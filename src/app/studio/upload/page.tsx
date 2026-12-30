@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { TrackForm } from "@/components/tracks/track-form";
 import { getGenres } from "@/lib/genres";
+import { canUpload } from "@/lib/permissions";
 import { requireProducer } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Upload a track" };
 
 export default async function UploadPage() {
-  await requireProducer();
+  const viewer = await requireProducer();
+  if (!canUpload(viewer)) redirect("/studio");
   const genres = await getGenres();
   return (
     <div className="space-y-6">

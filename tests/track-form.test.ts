@@ -23,10 +23,10 @@ const track = {
 };
 
 /** Renders the form and keeps the element it returned, so the test can submit it without a DOM. */
-function renderForm() {
+function renderForm(extra: { canUpload?: boolean } = {}) {
   let form!: ReactElement<ComponentProps<"form">>;
   function Probe() {
-    form = TrackForm({ genres, track }) as typeof form;
+    form = TrackForm({ genres, track, ...extra }) as typeof form;
     return form;
   }
   const html = renderToStaticMarkup(createElement(Probe));
@@ -61,5 +61,43 @@ describe("TrackForm genres", () => {
     await renderForm().form.props.onSubmit?.({ preventDefault() {}, currentTarget } as never);
 
     expect(updateTrack).toHaveBeenCalledWith(expect.objectContaining({ trackId: "t1", genreIds: ["g2", "g3"] }));
+  });
+});
+
+describe("TrackForm cover without a verified email", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("shows the verify text in place of the cover input, and keeps the other fields", () => {
+    const html = renderForm({ canUpload: false }).html;
+    expect(html).toContain("Verify your email to change the cover");
+    expect(html).not.toMatch(/<input\b[^>]*name="cover"/);
+    expect(html).toMatch(/<input\b[^>]*name="title"/);
+  });
+
+  it("keeps the cover input for a verified producer", () => {
+    const html = renderForm({ canUpload: true }).html;
+    expect(html).toMatch(/<input\b[^>]*name="cover"/);
+    expect(html).not.toContain("Verify your email to change the cover");
+  });
+
+  it("still saves the other fields, and keeps the current cover, without a verified email", async () => {
+    vi.stubGlobal(
+      "FormData",
+      class extends FormData {
+        constructor(entries: [string, string][]) {
+          super();
+          for (const [name, value] of entries) this.append(name, value);
+        }
+      },
+    );
+    const currentTarget: [string, string][] = [
+      ["title", "SOF-TEST Renamed"],
+      ["genreIds", "g2"],
+    ];
+
+    await renderForm({ canUpload: false }).form.props.onSubmit?.({ preventDefault() {}, currentTarget } as never);
+
+    expect(updateTrack).toHaveBeenLastCalledWith(expect.objectContaining({ trackId: "t1", title: "SOF-TEST Renamed", genreIds: ["g2"] }));
+    expect(updateTrack).toHaveBeenLastCalledWith(expect.objectContaining({ coverPath: undefined }));
   });
 });
