@@ -2,7 +2,7 @@
 
 An open source music streaming platform for local artists and DJ producers. Listeners, producers and admins share one app.
 
-This repository is the **foundation**: accounts, roles, the database, streaming, the admin area, the library (favorites and playlists), genres, search, albums, top charts, trending, play counts and the security setup work today. [docs/ROADMAP.md](docs/ROADMAP.md) lists what to build next.
+This repository is the **foundation**: accounts, email verification and password reset, roles, the database, streaming, the admin area, the library (favorites and playlists), genres, search, albums, top charts, trending, play counts and the security setup work today. [docs/ROADMAP.md](docs/ROADMAP.md) lists what to build next.
 
 ## Accounts
 
@@ -10,7 +10,7 @@ This repository is the **foundation**: accounts, roles, the database, streaming,
 | --- | --- | --- |
 | Visitor | No account needed | Play published tracks, public albums and public playlists |
 | Listener | Register | Everything a visitor can, plus save favorites, make playlists and apply to be a producer |
-| Producer | Register or apply as a producer, then an admin approves | Everything a listener can, plus the studio |
+| Producer | Register or apply as a producer, then an admin approves | Everything a listener can, plus the studio; uploading and publishing need a verified email address |
 | Admin | `npm run admin:promote` on the command line | Approve producers, suspend accounts, feature and remove tracks |
 
 There is no web route, shared code or default password that creates an admin.
@@ -23,6 +23,7 @@ There is no web route, shared code or default password that creates an admin.
 | Styling | Tailwind CSS 4, shadcn-style components, Lucide icons | Keeps the original IndieTracks look; no emoji icons |
 | Database | PostgreSQL with Prisma 7 | The same engine locally and on Supabase |
 | Sign-in | Better Auth | Users stay in your own database, and it works offline |
+| Email | Resend, or links printed in the terminal | No email account needed for local development |
 | Audio files | Local folder or Supabase Storage | Switch with one setting |
 | Tests | Vitest, ESLint, Gitleaks in GitHub Actions | |
 
