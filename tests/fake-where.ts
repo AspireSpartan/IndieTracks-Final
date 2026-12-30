@@ -27,6 +27,16 @@ function escapeRegExp(ch: string): string {
   return ch.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 }
 
+// `gt` and `gte`, on numbers and dates only.
+function isAbove(value: unknown, want: object): boolean {
+  return Object.entries(want).every(([operator, limit]) => {
+    const comparable = (typeof value === "number" && typeof limit === "number") || (value instanceof Date && limit instanceof Date);
+    if ((operator !== "gt" && operator !== "gte") || !comparable) throw new Error(`The fake table can't filter with ${operator} like that`);
+    const [x, y] = [(value as number | Date).valueOf(), (limit as number | Date).valueOf()];
+    return operator === "gt" ? x > y : x >= y;
+  });
+}
+
 // A `where` the way Prisma reads it, for the fake tables: every filter counts, relations included.
 // Anything the fake can't read throws, so a test never passes because a filter was skipped.
 export function matches(row: object, where: object): boolean {
@@ -38,6 +48,7 @@ export function matches(row: object, where: object): boolean {
     if (typeof want !== "object" || want === null) return value === want;
     if (value === null) return false;
     if ("contains" in want) return likeContains(value, want);
+    if ("gt" in want || "gte" in want) return isAbove(value, want);
     if (Array.isArray(value)) {
       // A list relation: `some` means at least one related row matches.
       const some = (want as { some?: object }).some;

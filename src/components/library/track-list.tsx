@@ -8,19 +8,21 @@ import { FavoriteButton } from "./favorite-button";
 import { KeepRowFocus } from "./keep-row-focus";
 
 /**
- * Rows of saved tracks. Play queues the visible rows. Hidden tracks appear only as a count, never by title.
- * `controls` adds page-specific buttons after the shared ones.
+ * Rows of tracks: saved tracks and the charts. Play queues the visible rows. Hidden tracks appear only as a count, never by title.
+ * `controls` adds page-specific buttons after the shared ones. `ranked` shows a rank number before each cover.
  */
 export function TrackList({
   tracks,
   unavailable,
   empty,
   controls,
+  ranked = false,
 }: {
   tracks: TrackCardData[];
   unavailable: number;
   empty: string;
   controls?: (track: TrackCardData, index: number) => ReactNode;
+  ranked?: boolean;
 }) {
   const note = unavailableNote(unavailable);
   return (
@@ -30,6 +32,7 @@ export function TrackList({
         <ol className="divide-y divide-white/10 rounded-lg bg-surface px-4">
           {tracks.map((track, index) => (
             <li key={track.id} data-row={track.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+              {ranked && <span className="w-7 shrink-0 text-right text-dim">{index + 1}.</span>}
               <div className="relative size-12 shrink-0 overflow-hidden rounded">
                 <Cover id={track.id} src={track.coverUrl} className="absolute inset-0" />
               </div>

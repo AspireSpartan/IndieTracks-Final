@@ -8,9 +8,9 @@ import { getViewer } from "@/lib/session";
 const NAV: { label: string; href?: string }[] = [
   { label: "Home", href: "/home" },
   { label: "Genres", href: "/genres" },
-  { label: "Top Charts" },
+  { label: "Top Charts", href: "/charts" },
   { label: "Albums" },
-  { label: "Trending" },
+  { label: "Trending", href: "/trending" },
 ];
 
 export async function Header() {
