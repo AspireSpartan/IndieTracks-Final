@@ -4,9 +4,12 @@ import { Pause, Play, Repeat, SkipBack, SkipForward, Volume2, VolumeX } from "lu
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { FavoriteButton } from "@/components/library/favorite-button";
 import { Cover } from "@/components/tracks/cover";
+import { playDay } from "@/lib/play-rules";
 import type { TrackCardData } from "@/lib/tracks";
 import { cn } from "@/lib/utils";
+import { hear, type Listening, skip, startListening } from "./listening";
 import { formatTime, move } from "./queue";
+import { reportPlay } from "./report-play";
 
 type Player = {
   current?: TrackCardData;
@@ -35,9 +38,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [failed, setFailed] = useState(false);
   const current = queue[index];
   const currentId = current?.id;
+  const listening = useRef<Listening | null>(null);
 
   useEffect(() => {
     if (!currentId || !audio.current) return;
+    listening.current = startListening(currentId);
     audio.current.src = `/api/tracks/${encodeURIComponent(currentId)}/stream`;
     // Rejects when the browser blocks autoplay or another track replaces this one. The pause event updates the button.
     audio.current.play().catch(() => undefined);
@@ -84,7 +89,18 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           loop={repeat}
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
-          onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+          onTimeUpdate={(e) => {
+            const audioEl = e.currentTarget;
+            setTime(audioEl.currentTime);
+            const heard = listening.current;
+            // The id comes from the ref: a late event can belong to the previous track.
+            if (heard && hear(heard, { currentTime: audioEl.currentTime, duration: audioEl.duration, seeking: audioEl.seeking }, playDay(new Date()))) {
+              void reportPlay(heard.trackId);
+            }
+          }}
+          onSeeking={() => {
+            if (listening.current) skip(listening.current);
+          }}
           onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
           onEnded={() => index < queue.length - 1 && goTo(index + 1)}
           onError={() => {

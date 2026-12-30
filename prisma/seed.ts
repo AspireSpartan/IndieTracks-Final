@@ -84,12 +84,12 @@ for (const track of TRACKS) {
     audioPath: `demo/${track.id}.wav`,
     isExclusive: track.exclusive,
     isFeatured: track.featured,
-    playCount: track.plays,
     status: "PUBLISHED" as const,
     producerId: "demo-producer",
     genres: { connect: { name: track.genre } },
   };
-  await prisma.track.upsert({ where: { id: track.id }, create: { id: track.id, ...data }, update: data });
+  // The made-up play count is set on a new row only, so seeding again keeps the plays counted since.
+  await prisma.track.upsert({ where: { id: track.id }, create: { id: track.id, playCount: track.plays, ...data }, update: data });
 }
 
 console.log(`Seeded ${TRACKS.length} demo tracks.`);

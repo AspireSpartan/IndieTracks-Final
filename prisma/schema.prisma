@@ -142,6 +142,7 @@ model Track {
   genres        Genre[]
   playlistItems PlaylistItem[]
   favorites     Favorite[]
+  plays         Play[]
 
   @@index([status, createdAt])
   @@index([status, playCount])
@@ -182,6 +183,18 @@ model Favorite {
 
   @@id([userId, trackId])
   @@index([trackId])
+}
+
+/// One counted play. A second one by the same listener for the same track and day has the same id.
+model Play {
+  /// A one-way code made from the listener, the track and the day. It does not say who listened.
+  id      String   @id
+  trackId String
+  track   Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  /// The date in the Philippines.
+  day     DateTime @db.Date
+
+  @@index([trackId, day])
 }
 
 /// One row for every change an admin makes.
