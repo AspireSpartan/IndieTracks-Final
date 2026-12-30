@@ -40,10 +40,12 @@ npm run setup
 `npm run setup` creates `.env`. Open it and put your PostgreSQL user and password in `DATABASE_URL`. Then:
 
 ```sh
-npm run db:migrate   # creates the database and tables
+npm run db:migrate   # creates the database, tables and genre list
 npm run db:seed      # adds demo tracks (synthesized audio, no copyrighted music)
 npm run dev          # http://localhost:3000
 ```
+
+If you already have a database, run `npm run db:deploy` after pulling changes that add a migration.
 
 To make yourself an admin, register on the site and then run:
 
@@ -61,6 +63,7 @@ For the cloud, follow [docs/SUPABASE.md](docs/SUPABASE.md).
 | `npm run lint` / `typecheck` / `test` | Check the code |
 | `npm run check:secrets` | Scan every tracked file for secrets |
 | `npm run db:migrate` | Create and apply a migration after editing the schema |
+| `npm run db:deploy` | Apply existing migrations to the database in `.env` |
 | `npm run db:studio` | Browse the database |
 | `npm run db:deploy:cloud` | Apply migrations to the database in `.env.cloud` |
 

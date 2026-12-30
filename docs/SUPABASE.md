@@ -29,6 +29,8 @@ Keep the text after the `?` from the example file. If your password has special 
 npm run db:deploy:cloud
 ```
 
+This also adds the genre list. Run it again whenever an update adds a migration.
+
 ## 4. Create the storage bucket
 
 In **Storage**, create a bucket named `tracks` and keep it **private**. The app creates a link that lasts one hour each time a track is played.

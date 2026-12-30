@@ -1,6 +1,6 @@
 # Roadmap
 
-The database tables for steps 1 to 3 already exist.
+The database tables for steps 1 to 3 already exist, except albums.
 
 1. **Track uploads** (built): in the studio, audio and cover, saved as a draft, then published. Check file type and size on the server. Genres on uploads are built (step 3). Hosts such as Vercel limit request size, so upload straight to Supabase Storage with a signed upload URL. The original upload form and artist form are the design reference.
 2. **Library** (built): favorites, playlists and My library, with playlists shared by link. Bought tracks join My library in step 8.
